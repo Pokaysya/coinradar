@@ -10,6 +10,30 @@ let retryCount = 0;
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
 
+// ============================================================
+// НАВИГАЦИЯ МЕЖДУ VIEW
+// ============================================================
+function switchView(viewName) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const target = document.getElementById(`view-${viewName}`);
+    if (target) target.classList.add('active');
+    const btn = document.querySelector(`.nav-btn[data-view="${viewName}"]`);
+    if (btn) btn.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Ленивая загрузка
+    if (viewName === 'news' && !newsLoaded) loadNews();
+    if (viewName === 'blog') renderBlogList();
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+
+// ============================================================
+// РЫНОК: форматирование, цвета, прокси
+// ============================================================
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -45,11 +69,8 @@ function showGlobalTooltip(x, y, html) {
     globalTooltip.style.left = x + 'px';
     globalTooltip.style.top = y + 'px';
 }
-function hideGlobalTooltip() {
-    globalTooltip.style.display = 'none';
-}
+function hideGlobalTooltip() { globalTooltip.style.display = 'none'; }
 
-// Описание: если есть русский — показываем, иначе английский. Без плашек.
 function getDescription(details) {
     if (details.description && details.description.ru && details.description.ru.trim()) {
         return details.description.ru.trim();
@@ -150,7 +171,7 @@ function displayCryptoData() {
                 const icon = document.getElementById(`icon-${crypto.id}`);
                 if (icon) icon.outerHTML = `<img class="crypto-img" src="${crypto.image}" alt="${crypto.name}" referrerpolicy="no-referrer">`;
             };
-            img.onerror = () => { /* кружок остаётся */ };
+            img.onerror = () => {};
             img.src = crypto.image;
         }
         row.insertCell().textContent = formatPrice(crypto.current_price);
@@ -398,3 +419,260 @@ document.getElementById('backButton').addEventListener('click', closeCoinPage);
 
 fetchCryptoData();
 setInterval(fetchCryptoData, 90000);
+
+// ============================================================
+// НОВОСТИ: RSS через rss2json
+// ============================================================
+const RSS_SOURCES = {
+    forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' },
+    bits: { name: 'Bits.media', url: 'https://bits.media/feed/' },
+    coindesk: { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }
+};
+const RSS_CACHE_KEY = 'coinradar_news_cache';
+const RSS_CACHE_TTL = 15 * 60 * 1000; // 15 минут
+let newsLoaded = false;
+let allNewsItems = [];
+let currentNewsSource = 'all';
+
+async function loadNews() {
+    const container = document.getElementById('newsList');
+    const cached = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || 'null');
+    
+    if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL)) {
+        allNewsItems = cached.items;
+        renderNews();
+        newsLoaded = true;
+        return;
+    }
+
+    container.innerHTML = '<div class="loading">Загрузка новостей...</div>';
+    
+    const results = await Promise.allSettled(
+        Object.entries(RSS_SOURCES).map(([key, src]) =>
+            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}&count=10`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status !== 'ok') throw new Error('RSS error');
+                    return data.items.map(item => ({
+                        source: key,
+                        sourceName: src.name,
+                        title: item.title,
+                        link: item.link,
+                        pubDate: item.pubDate,
+                        thumbnail: item.thumbnail || item.enclosure?.link || null,
+                        description: stripHtml(item.description || '').slice(0, 180)
+                    }));
+                })
+        )
+    );
+
+    allNewsItems = [];
+    results.forEach(r => {
+        if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+            allNewsItems.push(...r.value);
+        }
+    });
+
+    // Сортировка по дате (новые сверху)
+    allNewsItems.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+
+    localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
+    renderNews();
+    newsLoaded = true;
+}
+
+function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return tmp.textContent || tmp.innerText || '';
+}
+
+function renderNews() {
+    const container = document.getElementById('newsList');
+    const filtered = currentNewsSource === 'all' 
+        ? allNewsItems 
+        : allNewsItems.filter(n => n.source === currentNewsSource);
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<div class="loading">Новостей пока нет</div>';
+        return;
+    }
+
+    container.innerHTML = filtered.map(n => {
+        const date = new Date(n.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        return `
+        <a class="news-card" href="${n.link}" target="_blank" rel="noopener">
+            <span class="news-source">${n.sourceName}</span>
+            <div class="news-title">${n.title}</div>
+            <div class="news-excerpt">${n.description}${n.description.length >= 180 ? '...' : ''}</div>
+            <div class="news-meta">
+                <span class="news-date">${date}</span>
+                <span class="news-read-more">Читать →</span>
+            </div>
+        </a>`;
+    }).join('');
+}
+
+document.querySelectorAll('.source-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.source-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentNewsSource = btn.dataset.source;
+        renderNews();
+    });
+});
+
+// ============================================================
+// БЛОГ: статьи из posts.json + markdown через marked.js
+// ============================================================
+// Чтобы добавить новую статью:
+// 1. Создай файл posts/slug.md в репозитории
+// 2. Добавь запись в массив POSTS_LIST ниже
+const POSTS_LIST = [
+    {
+        slug: 'xrp-prognoz-2030',
+        title: 'XRP в 2030: реальный взгляд без хайпа',
+        excerpt: 'Разбираем факторы, которые реально влияют на цену XRP: институциональное внедрение, регуляция, ISO 20022. Без сказок про $589.',
+        date: '2026-12-20',
+        author: 'Команда CoinRadar',
+        tags: ['XRP', 'Аналитика', 'Прогноз'],
+        readTime: '7 мин'
+    }
+    // Добавляй новые статьи сюда
+];
+
+let blogPostsCache = {};
+
+function renderBlogList() {
+    const container = document.getElementById('blogList');
+    if (POSTS_LIST.length === 0) {
+        container.innerHTML = '<div class="loading">Статей пока нет. Загляни позже!</div>';
+        return;
+    }
+    container.innerHTML = POSTS_LIST.map(post => {
+        const date = new Date(post.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+        return `
+        <div class="blog-card" onclick="openPost('${post.slug}')">
+            <div class="blog-tags">
+                ${post.tags.map(t => `<span class="blog-tag">${t}</span>`).join('')}
+            </div>
+            <div class="blog-title">${post.title}</div>
+            <div class="blog-excerpt">${post.excerpt}</div>
+            <div class="blog-meta">
+                <span class="blog-author">${post.author}</span>
+                <span>${date} · ${post.readTime}</span>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function openPost(slug) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-post').classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const container = document.getElementById('postContent');
+    container.innerHTML = '<div class="loading">Загрузка статьи...</div>';
+
+    // Удаляем старый Giscus если был
+    const oldGiscus = document.querySelector('#giscus-container script[src*="giscus"]');
+    if (oldGiscus) oldGiscus.remove();
+    const oldFrame = document.querySelector('#giscus-container iframe');
+    if (oldFrame) oldFrame.remove();
+
+    try {
+        // Пробуем загрузить .md файл из папки posts/
+        let mdContent = blogPostsCache[slug];
+        if (!mdContent) {
+            const resp = await fetch(`posts/${slug}.md`);
+            if (!resp.ok) throw new Error('Файл не найден');
+            mdContent = await resp.text();
+            blogPostsCache[slug] = mdContent;
+        }
+
+        const postMeta = POSTS_LIST.find(p => p.slug === slug);
+        if (!postMeta) throw new Error('Метаданные не найдены');
+
+        // Парсим frontmatter (если есть) и контент
+        const { meta, content } = parseFrontmatter(mdContent);
+        const htmlContent = marked.parse(content);
+        const date = new Date(postMeta.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+
+        container.innerHTML = `
+            <h1>${postMeta.title}</h1>
+            <div class="post-meta-bar">
+                <span class="blog-author">✍️ ${postMeta.author}</span>
+                <span>📅 ${date}</span>
+                <span>⏱️ ${postMeta.readTime}</span>
+                <div class="blog-tags">
+                    ${postMeta.tags.map(t => `<span class="blog-tag">${t}</span>`).join('')}
+                </div>
+            </div>
+            <div class="post-content">${htmlContent}</div>
+        `;
+
+        // Загружаем Giscus
+        loadGiscus(slug);
+    } catch (error) {
+        console.error('Ошибка загрузки поста:', error);
+        container.innerHTML = `
+            <h1>${POSTS_LIST.find(p => p.slug === slug)?.title || 'Статья'}</h1>
+            <div class="post-content"><p>⚠️ Не удалось загрузить текст статьи. Попробуйте позже.</p></div>
+        `;
+    }
+}
+
+function parseFrontmatter(md) {
+    const match = md.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+    if (!match) return { meta: {}, content: md };
+    const meta = {};
+    match[1].split('\n').forEach(line => {
+        const [key, ...vals] = line.split(':');
+        if (key && vals.length) meta[key.trim()] = vals.join(':').trim();
+    });
+    return { meta, content: match[2] };
+}
+
+document.getElementById('backToBlog').addEventListener('click', () => switchView('blog'));
+
+// ============================================================
+// GISCUS: комментарии через GitHub Discussions
+// ============================================================
+function loadGiscus(postId) {
+    const container = document.getElementById('giscus-container');
+    
+    // ЗАМЕНИ эти значения на свои после настройки на giscus.app
+    const GISCUS_REPO = 'pokaysya/coinradar'; // твой репо
+    const GISCUS_REPO_ID = 'ЗАМЕНИ_НА_СВОЙ_R'; // получить на giscus.app
+    const GISCUS_CATEGORY = 'Announcements'; // категория Discussions
+    const GISCUS_CATEGORY_ID = 'ЗАМЕНИ_НА_СВОЙ_C'; // получить на giscus.app
+
+    // Если ID не заменены — показываем плейсхолдер
+    if (GISCUS_REPO_ID.includes('ЗАМЕНИ') || GISCUS_CATEGORY_ID.includes('ЗАМЕНИ')) {
+        container.innerHTML += `
+            <div class="giscus-placeholder">
+                <p>💬 Комментарии скоро появятся</p>
+                <p style="font-size: 0.85em; margin-top: 8px;">Владелец сайта настраивает Giscus через giscus.app</p>
+            </div>`;
+        return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.setAttribute('data-repo', GISCUS_REPO);
+    script.setAttribute('data-repo-id', GISCUS_REPO_ID);
+    script.setAttribute('data-category', GISCUS_CATEGORY);
+    script.setAttribute('data-category-id', GISCUS_CATEGORY_ID);
+    script.setAttribute('data-mapping', 'specific');
+    script.setAttribute('data-term', postId);
+    script.setAttribute('data-strict', '0');
+    script.setAttribute('data-reactions-enabled', '1');
+    script.setAttribute('data-emit-metadata', '0');
+    script.setAttribute('data-input-position', 'bottom');
+    script.setAttribute('data-theme', 'dark_dimmed');
+    script.setAttribute('data-lang', 'ru');
+    script.setAttribute('crossorigin', 'anonymous');
+    script.async = true;
+    container.appendChild(script);
+}
