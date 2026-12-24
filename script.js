@@ -8,8 +8,46 @@ let sortAsc = true;
 let retryCount = 0;
 let fxRates = null;
 
+// Для графика с периодами
+let currentCoinId = null;
+let currentChartDays = 7;
+
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
+
+// ============================================================
+// ТОСТ (всплывающее окошко)
+// ============================================================
+function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1500);
+}
+
+// ============================================================
+// ТЕМА: светлая по умолчанию, запоминается в localStorage
+// ============================================================
+function applyTheme(theme) {
+    if (theme === 'dark') {
+        document.body.classList.add('dark-theme');
+        document.getElementById('themeToggle').textContent = '☀️';
+    } else {
+        document.body.classList.remove('dark-theme');
+        document.getElementById('themeToggle').textContent = '🌙';
+    }
+}
+function initTheme() {
+    const saved = localStorage.getItem('coinradar_theme');
+    applyTheme(saved || 'light'); // по умолчанию светлая
+}
+document.getElementById('themeToggle').addEventListener('click', () => {
+    const isDark = document.body.classList.toggle('dark-theme');
+    const newTheme = isDark ? 'dark' : 'light';
+    localStorage.setItem('coinradar_theme', newTheme);
+    document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
+});
+initTheme();
 
 // ============================================================
 // НАВИГАЦИЯ
@@ -29,10 +67,10 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 // ============================================================
-// КУРСЫ ВАЛЮТ (open.er-api.com)
+// КУРСЫ ВАЛЮТ (open.er-api.com) — некликабельные
 // ============================================================
 const FX_CACHE_KEY = 'coinradar_fx';
-const FX_CACHE_TTL = 60 * 60 * 1000; // 1 час
+const FX_CACHE_TTL = 60 * 60 * 1000;
 
 async function loadFx() {
     const container = document.getElementById('fxCards');
@@ -63,28 +101,15 @@ function renderFx() {
     if (!fxRates) return;
     const usdRub = fxRates.RUB;
     const eurRub = fxRates.RUB / fxRates.EUR;
-    const eurUsd = fxRates.EUR;
     const cards = [
-        { pair: 'USD/RUB', value: fmtNum(usdRub, 2), cur: 'usd' },
-        { pair: 'EUR/RUB', value: fmtNum(eurRub, 2), cur: 'eur' },
-        { pair: 'EUR/USD', value: fmtNum(eurUsd, 3), cur: 'eur' }
+        { pair: 'USD/RUB', value: fmtNum(usdRub, 2) },
+        { pair: 'EUR/RUB', value: fmtNum(eurRub, 2) }
     ];
     document.getElementById('fxCards').innerHTML = cards.map(c => `
-        <div class="fx-card ${c.cur === currentCurrency ? 'active' : ''}" data-cur="${c.cur}" title="Переключить таблицу на ${c.cur.toUpperCase()}">
+        <div class="fx-card">
             <span class="fx-pair">${c.pair}</span>
             <span class="fx-value">${c.value}</span>
         </div>`).join('');
-    document.querySelectorAll('.fx-card').forEach(card => {
-        card.addEventListener('click', () => {
-            const cur = card.dataset.cur;
-            if (cur !== currentCurrency) {
-                currentCurrency = cur;
-                document.getElementById('currencySelect').value = cur;
-                fetchCryptoData();
-            }
-            renderFx();
-        });
-    });
 }
 
 // ============================================================
@@ -184,10 +209,7 @@ function shortAddr(a) {
 }
 function copyContract(el) {
     const full = el.dataset.full;
-    const done = () => {
-        el.classList.add('copied');
-        setTimeout(() => el.classList.remove('copied'), 1400);
-    };
+    const done = () => showToast('✓ Скопировано');
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(full).then(done).catch(() => fallbackCopy(full, done));
     } else fallbackCopy(full, done);
@@ -315,6 +337,22 @@ function displayCryptoData() {
         btn.addEventListener('click', (e) => { e.stopPropagation(); toggleWatchlist(btn.dataset.id); });
     });
     attachSparklineTooltips();
+    updateSortArrows();
+}
+
+// --- Стрелки сортировки ---
+function updateSortArrows() {
+    document.querySelectorAll('#cryptoTable th[data-col]').forEach((th, i) => {
+        const arrow = th.querySelector('.sort-arrow');
+        if (!arrow) return;
+        th.classList.remove('sorted');
+        if (sortCol === i) {
+            th.classList.add('sorted');
+            arrow.textContent = sortAsc ? '↑' : '↓';
+        } else {
+            arrow.textContent = '⇅';
+        }
+    });
 }
 
 function makeSparkline(prices) {
@@ -378,22 +416,22 @@ function toggleWatchlist(id) {
 }
 
 async function openCoinPage(id) {
+    currentCoinId = id;
+    currentChartDays = 7;
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'block';
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
     try {
-        const [details, chart] = await Promise.all([
-            fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}?localization=true&tickers=false&market_data=true&community_data=false&developer_data=false`),
-            fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=7`)
-        ]);
+        const details = await fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}?localization=true&tickers=false&market_data=true&community_data=false&developer_data=false`);
         const descText = getDescription(details);
-        renderCoinPage(details, chart, descText);
+        renderCoinPage(details, descText);
+        await loadChart(id, 7);
     } catch (error) {
         document.getElementById('coinContent').innerHTML = '<div class="loading">⚠️ Ошибка загрузки</div>';
     }
 }
 
-function renderCoinPage(details, chart, descText) {
+function renderCoinPage(details, descText) {
     const md = details.market_data;
     const contract = getContractInfo(details);
     const twitter = details.links && details.links.twitter_screen_name;
@@ -425,7 +463,14 @@ function renderCoinPage(details, chart, descText) {
             <div class="stat-card"><div class="stat-label">ATH</div><div class="stat-value">${formatPrice(md.ath[currentCurrency])}</div></div>
         </div>
         <div class="chart-container">
-            <h3>График за 7 дней</h3>
+            <h3>График</h3>
+            <div class="chart-periods">
+                <button class="period-btn" data-days="1">1Д</button>
+                <button class="period-btn active" data-days="7">1Н</button>
+                <button class="period-btn" data-days="30">1М</button>
+                <button class="period-btn" data-days="365">1Г</button>
+                <button class="period-btn" data-days="max">Всё</button>
+            </div>
             <canvas id="coinChart"></canvas>
         </div>
         <div class="coin-description">
@@ -437,12 +482,21 @@ function renderCoinPage(details, chart, descText) {
                 ${twitter ? `<a href="https://x.com/${twitter}" target="_blank" rel="noopener">🐦 X.com</a>` : ''}
             </div>
         </div>`;
-    drawChart(chart.prices);
-    setupChartInteraction(document.getElementById('coinChart'), chart.prices);
+
+    // Обработчики периодов
+    document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const days = btn.dataset.days;
+            currentChartDays = days === 'max' ? 'max' : parseInt(days);
+            loadChart(currentCoinId, currentChartDays);
+        });
+    });
 }
 
 // ============================================================
-// ГРАФИК: layout + временная шкала
+// ГРАФИК с периодами
 // ============================================================
 function chartLayout(canvas) {
     const rect = canvas.getBoundingClientRect();
@@ -457,6 +511,33 @@ function axisPrice(v) {
     return '$' + v.toPrecision(3);
 }
 function getVar(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+
+function downsample(points, maxPoints) {
+    if (points.length <= maxPoints) return points;
+    const step = points.length / maxPoints;
+    const result = [];
+    for (let i = 0; i < maxPoints; i++) {
+        result.push(points[Math.floor(i * step)]);
+    }
+    return result;
+}
+
+async function loadChart(id, days) {
+    const canvas = document.getElementById('coinChart');
+    if (!canvas) return;
+    try {
+        const data = await fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=${days}`);
+        let points = data.prices;
+        // Для "всё время" прореживаем до ~400 точек
+        if (days === 'max' && points.length > 400) {
+            points = downsample(points, 400);
+        }
+        drawChart(points);
+        setupChartInteraction(canvas, points);
+    } catch (e) {
+        console.error('Ошибка графика:', e);
+    }
+}
 
 function drawChart(points) {
     const canvas = document.getElementById('coinChart');
@@ -492,210 +573,4 @@ function drawChart(points) {
         const idx = Math.round((t / ticks) * (n - 1));
         const x = xFor(idx);
         ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
-        const d = new Date(times[idx]);
-        const label = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-        ctx.fillStyle = labelColor; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.fillText(label, x, padT + plotH + 8);
-    }
-    const isUp = prices[prices.length - 1] >= prices[0];
-    const color = isUp ? getVar('--positive') || '#10b981' : getVar('--negative') || '#ef4444';
-    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    grad.addColorStop(0, isUp ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.beginPath();
-    ctx.moveTo(xFor(0), padT + plotH);
-    prices.forEach((p, i) => ctx.lineTo(xFor(i), yFor(p)));
-    ctx.lineTo(xFor(n - 1), padT + plotH);
-    ctx.closePath();
-    ctx.fillStyle = grad; ctx.fill();
-    ctx.beginPath();
-    prices.forEach((p, i) => { const x = xFor(i), y = yFor(p); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.stroke();
-}
-
-function setupChartInteraction(canvas, points) {
-    if (!canvas || !points || !points.length) return;
-    const container = canvas.parentElement;
-    let crosshair = container.querySelector('.chart-crosshair');
-    let tooltip = container.querySelector('.chart-tooltip');
-    if (!crosshair) { crosshair = document.createElement('div'); crosshair.className = 'chart-crosshair'; container.appendChild(crosshair); }
-    if (!tooltip) { tooltip = document.createElement('div'); tooltip.className = 'chart-tooltip'; container.appendChild(tooltip); }
-    const prices = points.map(p => p[1]);
-    const ts = points.map(p => p[0]);
-    const { padL, padT, plotW, plotH } = chartLayout(canvas);
-    const min = Math.min(...prices), max = Math.max(...prices);
-    const range = max - min || 1;
-    const n = prices.length;
-    const step = plotW / (n - 1);
-    canvas.addEventListener('mousemove', (e) => {
-        const r = canvas.getBoundingClientRect();
-        const x = e.clientX - r.left;
-        let idx = Math.round((x - padL) / step);
-        idx = Math.max(0, Math.min(n - 1, idx));
-        const cx = padL + idx * step;
-        const cy = padT + (1 - (prices[idx] - min) / range) * plotH;
-        crosshair.style.left = (cx + canvas.offsetLeft) + 'px';
-        crosshair.style.opacity = '1';
-        const dateStr = new Date(ts[idx]).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        tooltip.innerHTML = `<div class="tt-price">${formatPrice(prices[idx])}</div><div class="tt-date">${dateStr}</div>`;
-        tooltip.style.opacity = '1';
-        let ttLeft = cx + canvas.offsetLeft + 12;
-        if (ttLeft + tooltip.offsetWidth > container.clientWidth) ttLeft = cx + canvas.offsetLeft - tooltip.offsetWidth - 12;
-        let ttTop = cy + canvas.offsetTop - tooltip.offsetHeight - 12;
-        if (ttTop < 0) ttTop = cy + canvas.offsetTop + 12;
-        tooltip.style.left = ttLeft + 'px';
-        tooltip.style.top = ttTop + 'px';
-    });
-    canvas.addEventListener('mouseleave', () => { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
-}
-
-function closeCoinPage() {
-    document.getElementById('mainView').style.display = 'block';
-    document.getElementById('coinView').style.display = 'none';
-    hideGlobalTooltip();
-}
-
-document.querySelectorAll('#cryptoTable th').forEach((th, i) => {
-    th.addEventListener('click', () => {
-        if (sortCol === i) sortAsc = !sortAsc; else { sortCol = i; sortAsc = true; }
-        displayCryptoData();
-    });
-});
-
-const searchInput = document.getElementById('searchInput');
-const clearBtn = document.getElementById('clearSearch');
-searchInput.addEventListener('input', () => {
-    clearBtn.style.display = searchInput.value ? 'flex' : 'none';
-    displayCryptoData();
-});
-clearBtn.addEventListener('click', () => {
-    searchInput.value = '';
-    clearBtn.style.display = 'none';
-    displayCryptoData();
-    searchInput.focus();
-});
-
-document.getElementById('currencySelect').addEventListener('change', (e) => { currentCurrency = e.target.value; renderFx(); fetchCryptoData(); });
-document.getElementById('watchlistToggle').addEventListener('click', () => {
-    showWatchlistOnly = !showWatchlistOnly;
-    document.getElementById('watchlistToggle').classList.toggle('active');
-    displayCryptoData();
-});
-document.getElementById('themeToggle').addEventListener('click', () => {
-    document.body.classList.toggle('light-theme');
-    document.getElementById('themeToggle').textContent = document.body.classList.contains('light-theme') ? '☀️' : '🌙';
-});
-document.getElementById('backButton').addEventListener('click', closeCoinPage);
-
-fetchCryptoData();
-loadFx();
-setInterval(fetchCryptoData, 90000);
-setInterval(loadFx, FX_CACHE_TTL);
-
-// ============================================================
-// НОВОСТИ: ForkLog + Incrypted (оба проверены, живые, RU)
-// ============================================================
-const RSS_SOURCES = {
-    forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' },
-    incrypted: { name: 'Incrypted', url: 'https://incrypted.com/feed/' }
-};
-const RSS_CACHE_KEY = 'coinradar_news_cache_v3'; // новый ключ = сброс старого кэша с CoinDesk/Bits
-const RSS_CACHE_TTL = 15 * 60 * 1000;
-let newsLoaded = false;
-let allNewsItems = [];
-let currentNewsSource = 'all';
-
-async function loadNews() {
-    const container = document.getElementById('newsList');
-    const cached = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || 'null');
-    if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL) && Array.isArray(cached.items)) {
-        allNewsItems = cached.items.filter(n => RSS_SOURCES[n.source]);
-        allNewsItems.forEach((n, i) => n.uid = i);
-        renderNews();
-        newsLoaded = true;
-        return;
-    }
-    container.innerHTML = '<div class="loading">Загрузка новостей...</div>';
-    const results = await Promise.allSettled(
-        Object.entries(RSS_SOURCES).map(([key, src]) =>
-            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}&count=15`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status !== 'ok') throw new Error('RSS error');
-                    return data.items.map(item => ({
-                        source: key, sourceName: src.name,
-                        title: item.title, link: item.link, pubDate: item.pubDate,
-                        content: item.content || item.description || ''
-                    }));
-                })
-        )
-    );
-    allNewsItems = [];
-    results.forEach(r => { if (r.status === 'fulfilled' && Array.isArray(r.value)) allNewsItems.push(...r.value); });
-    allNewsItems.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
-    allNewsItems.forEach((n, i) => n.uid = i);
-    localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
-    renderNews();
-    newsLoaded = true;
-}
-
-function stripHtml(html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html || '';
-    return (tmp.textContent || tmp.innerText || '').trim();
-}
-
-function renderNews() {
-    const container = document.getElementById('newsList');
-    const filtered = currentNewsSource === 'all' ? allNewsItems : allNewsItems.filter(n => n.source === currentNewsSource);
-    if (allNewsItems.length === 0) {
-        container.innerHTML = '<div class="news-empty">⚠️ Не удалось загрузить новости. Попробуйте позже.</div>';
-        return;
-    }
-    if (filtered.length === 0) {
-        container.innerHTML = '<div class="news-empty">В этом источнике пока нет новостей</div>';
-        return;
-    }
-    container.innerHTML = filtered.map(n => {
-        const date = new Date(n.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        const excerpt = stripHtml(n.content).slice(0, 150);
-        return `
-        <div class="news-card" onclick="openArticle(${n.uid})">
-            <span class="news-source">${n.sourceName}</span>
-            <div class="news-title">${n.title}</div>
-            <div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '…' : ''}</div>
-            <div class="news-meta">
-                <span class="news-date">${date}</span>
-                <span class="news-read-more">Читать →</span>
-            </div>
-        </div>`;
-    }).join('');
-}
-
-document.querySelectorAll('.source-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.source-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentNewsSource = btn.dataset.source;
-        renderNews();
-    });
-});
-
-function openArticle(uid) {
-    const article = allNewsItems.find(n => n.uid === uid);
-    if (!article) return;
-    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.getElementById('view-article').classList.add('active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    const container = document.getElementById('articleContent');
-    const date = new Date(article.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    container.innerHTML = `
-        <h1>${article.title}</h1>
-        <div class="post-meta-bar"><span>${article.sourceName}</span><span>${date}</span></div>
-        <div class="post-content">${article.content}</div>
-        <a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">Источник: ${article.sourceName} →</a>`;
-}
-
-document.getElementById('backToNews').addEventListener('click', () => switchView('news'));
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx

@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoinRadar — Мониторинг криптовалют</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0e1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0e1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,7 +17,6 @@
                     <option value="eur">EUR €</option>
                     <option value="rub">RUB ₽</option>
                 </select>
-                <div class="fx-cards" id="fxCards"></div>
             </div>
             <a href="https://coinradar.ru" class="brand">
                 <svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true">
@@ -32,6 +31,7 @@
                 <h1>CoinRadar</h1>
             </a>
             <div class="header-right">
+                <div class="fx-cards" id="fxCards"></div>
                 <button id="themeToggle" class="theme-btn">🌙</button>
             </div>
         </div>
@@ -68,13 +68,13 @@
                 <table id="cryptoTable">
                     <thead>
                         <tr>
-                            <th>#</th>
-                            <th>Монета</th>
-                            <th>Цена</th>
-                            <th>24ч %</th>
-                            <th>7д %</th>
+                            <th data-col="rank"># <span class="sort-arrow">⇅</span></th>
+                            <th data-col="name">Монета <span class="sort-arrow">⇅</span></th>
+                            <th data-col="price">Цена <span class="sort-arrow">⇅</span></th>
+                            <th data-col="change24">24ч % <span class="sort-arrow">⇅</span></th>
+                            <th data-col="change7">7д % <span class="sort-arrow">⇅</span></th>
                             <th>График 7д</th>
-                            <th>Капитализация</th>
+                            <th data-col="marketCap">Капитализация <span class="sort-arrow">⇅</span></th>
                             <th>⭐</th>
                         </tr>
                     </thead>
@@ -94,12 +94,7 @@
         <section id="view-news" class="view">
             <div class="section-header">
                 <h2>Новости криптоиндустрии</h2>
-                <p class="section-desc">ForkLog и Incrypted</p>
-            </div>
-            <div class="news-controls">
-                <button class="source-btn active" data-source="all">Все</button>
-                <button class="source-btn" data-source="forklog">ForkLog</button>
-                <button class="source-btn" data-source="incrypted">Incrypted</button>
+                <p class="section-desc">ForkLog</p>
             </div>
             <div id="newsList" class="news-grid">
                 <div class="loading">Загрузка новостей...</div>
@@ -115,11 +110,12 @@
 
     <footer>
         <div class="container">
-            <p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog, Incrypted.</p>
+            <p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p>
         </div>
     </footer>
 
     <div id="tooltip" class="global-tooltip" style="display:none;"></div>
+    <div id="toast" class="toast">✓ Скопировано</div>
 
     <script src="script.js"></script>
 </body>
