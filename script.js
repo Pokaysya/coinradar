@@ -11,6 +11,8 @@ let fxRates = null;
 // Для графика с периодами
 let currentCoinId = null;
 let currentChartDays = 7;
+let chartPoints = []; // кэшированные точки текущего периода
+let chartInteractionBound = false; // флаг: повешен ли слушатель мыши
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
@@ -39,7 +41,7 @@ function applyTheme(theme) {
 }
 function initTheme() {
     const saved = localStorage.getItem('coinradar_theme');
-    applyTheme(saved || 'light'); // по умолчанию светлая
+    applyTheme(saved || 'light');
 }
 document.getElementById('themeToggle').addEventListener('click', () => {
     const isDark = document.body.classList.toggle('dark-theme');
@@ -67,7 +69,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 // ============================================================
-// КУРСЫ ВАЛЮТ (open.er-api.com) — некликабельные
+// КУРСЫ ВАЛЮТ — некликабельные
 // ============================================================
 const FX_CACHE_KEY = 'coinradar_fx';
 const FX_CACHE_TTL = 60 * 60 * 1000;
@@ -418,6 +420,7 @@ function toggleWatchlist(id) {
 async function openCoinPage(id) {
     currentCoinId = id;
     currentChartDays = 7;
+    chartInteractionBound = false; // сбрасываем флаг — пересоздадим слушатель
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'block';
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
@@ -496,7 +499,7 @@ function renderCoinPage(details, descText) {
 }
 
 // ============================================================
-// ГРАФИК с периодами
+// ГРАФИК с периодами — ИСПРАВЛЕННАЯ ВЕРСИЯ
 // ============================================================
 function chartLayout(canvas) {
     const rect = canvas.getBoundingClientRect();
@@ -512,6 +515,18 @@ function axisPrice(v) {
 }
 function getVar(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
 
+// Безопасные min/max без spread (избегает RangeError на больших массивах)
+function safeMin(arr) {
+    let m = arr[0];
+    for (let i = 1; i < arr.length; i++) if (arr[i] < m) m = arr[i];
+    return m;
+}
+function safeMax(arr) {
+    let m = arr[0];
+    for (let i = 1; i < arr.length; i++) if (arr[i] > m) m = arr[i];
+    return m;
+}
+
 function downsample(points, maxPoints) {
     if (points.length <= maxPoints) return points;
     const step = points.length / maxPoints;
@@ -525,17 +540,32 @@ function downsample(points, maxPoints) {
 async function loadChart(id, days) {
     const canvas = document.getElementById('coinChart');
     if (!canvas) return;
+    canvas.style.display = 'block';
+    // Сброс предыдущего тултипа/крестлайна
+    const container = canvas.parentElement;
+    const oldCrosshair = container.querySelector('.chart-crosshair');
+    const oldTooltip = container.querySelector('.chart-tooltip');
+    if (oldCrosshair) oldCrosshair.remove();
+    if (oldTooltip) oldTooltip.remove();
+    chartInteractionBound = false;
+
     try {
         const data = await fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=${days}`);
         let points = data.prices;
-        // Для "всё время" прореживаем до ~400 точек
-        if (days === 'max' && points.length > 400) {
+        // Прореживание для любого периода >400 точек
+        if (points.length > 400) {
             points = downsample(points, 400);
         }
+        chartPoints = points;
         drawChart(points);
         setupChartInteraction(canvas, points);
     } catch (e) {
         console.error('Ошибка графика:', e);
+        canvas.style.display = 'none';
+        const errDiv = document.createElement('div');
+        errDiv.style.cssText = 'text-align:center;padding:40px;color:var(--text-secondary);';
+        errDiv.textContent = '⚠️ График недоступен. Попробуйте другой период.';
+        container.appendChild(errDiv);
     }
 }
 
@@ -550,7 +580,7 @@ function drawChart(points) {
 
     const prices = points.map(p => p[1]);
     const times = points.map(p => p[0]);
-    const min = Math.min(...prices), max = Math.max(...prices);
+    const min = safeMin(prices), max = safeMax(prices);
     const range = max - min || 1;
     const n = points.length;
     const xFor = i => padL + (i / (n - 1)) * plotW;
@@ -603,21 +633,31 @@ function drawChart(points) {
     ctx.stroke();
 }
 
+// Слушатель мыши вешается ОДИН раз на canvas. Данные берутся из chartPoints (обновляются при смене периода).
 function setupChartInteraction(canvas, points) {
     if (!canvas || !points || !points.length) return;
+    if (chartInteractionBound) return; // уже повешен — не дублируем
+    chartInteractionBound = true;
+
     const container = canvas.parentElement;
-    let crosshair = container.querySelector('.chart-crosshair');
-    let tooltip = container.querySelector('.chart-tooltip');
-    if (!crosshair) { crosshair = document.createElement('div'); crosshair.className = 'chart-crosshair'; container.appendChild(crosshair); }
-    if (!tooltip) { tooltip = document.createElement('div'); tooltip.className = 'chart-tooltip'; container.appendChild(tooltip); }
-    const prices = points.map(p => p[1]);
-    const ts = points.map(p => p[0]);
-    const { padL, padT, plotW, plotH } = chartLayout(canvas);
-    const min = Math.min(...prices), max = Math.max(...prices);
-    const range = max - min || 1;
-    const n = prices.length;
-    const step = plotW / (n - 1);
+    const crosshair = document.createElement('div');
+    crosshair.className = 'chart-crosshair';
+    container.appendChild(crosshair);
+    const tooltip = document.createElement('div');
+    tooltip.className = 'chart-tooltip';
+    container.appendChild(tooltip);
+
     canvas.addEventListener('mousemove', (e) => {
+        const pts = chartPoints;
+        if (!pts || !pts.length) return;
+        const { padL, padT, plotW, plotH } = chartLayout(canvas);
+        const prices = pts.map(p => p[1]);
+        const ts = pts.map(p => p[0]);
+        const min = safeMin(prices), max = safeMax(prices);
+        const range = max - min || 1;
+        const n = prices.length;
+        const step = plotW / (n - 1);
+
         const r = canvas.getBoundingClientRect();
         const x = e.clientX - r.left;
         let idx = Math.round((x - padL) / step);

@@ -11,13 +11,7 @@
 <body>
     <header>
         <div class="header-inner">
-            <div class="header-left">
-                <select id="currencySelect">
-                    <option value="usd">USD $</option>
-                    <option value="eur">EUR €</option>
-                    <option value="rub">RUB ₽</option>
-                </select>
-            </div>
+            <div class="header-left"></div>
             <a href="https://coinradar.ru" class="brand">
                 <svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true">
                     <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
@@ -32,7 +26,14 @@
             </a>
             <div class="header-right">
                 <div class="fx-cards" id="fxCards"></div>
-                <button id="themeToggle" class="theme-btn">🌙</button>
+                <div class="header-controls">
+                    <select id="currencySelect">
+                        <option value="usd">USD $</option>
+                        <option value="eur">EUR €</option>
+                        <option value="rub">RUB ₽</option>
+                    </select>
+                    <button id="themeToggle" class="theme-btn">🌙</button>
+                </div>
             </div>
         </div>
         <nav class="main-nav">
@@ -68,14 +69,14 @@
                 <table id="cryptoTable">
                     <thead>
                         <tr>
-                            <th data-col="rank"># <span class="sort-arrow">⇅</span></th>
-                            <th data-col="name">Монета <span class="sort-arrow">⇅</span></th>
-                            <th data-col="price">Цена <span class="sort-arrow">⇅</span></th>
-                            <th data-col="change24">24ч % <span class="sort-arrow">⇅</span></th>
-                            <th data-col="change7">7д % <span class="sort-arrow">⇅</span></th>
-                            <th>График 7д</th>
-                            <th data-col="marketCap">Капитализация <span class="sort-arrow">⇅</span></th>
-                            <th>⭐</th>
+                            <th data-col="rank"><span class="th-inner"># <span class="sort-arrow">⇅</span></span></th>
+                            <th data-col="name"><span class="th-inner">Монета <span class="sort-arrow">⇅</span></span></th>
+                            <th data-col="price"><span class="th-inner">Цена <span class="sort-arrow">⇅</span></span></th>
+                            <th data-col="change24"><span class="th-inner">24ч % <span class="sort-arrow">⇅</span></span></th>
+                            <th data-col="change7"><span class="th-inner">7д % <span class="sort-arrow">⇅</span></span></th>
+                            <th><span class="th-inner">График 7д</span></th>
+                            <th data-col="marketCap"><span class="th-inner">Капитализация <span class="sort-arrow">⇅</span></span></th>
+                            <th><span class="th-inner">⭐</span></th>
                         </tr>
                     </thead>
                     <tbody id="cryptoList">
