@@ -8,6 +8,7 @@ let sortAsc = true;
 let retryCount = 0;
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
+const globalTooltip = document.getElementById('tooltip');
 
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
@@ -37,7 +38,18 @@ function colorForSymbol(symbol) {
     return colors[(symbol || '').toLowerCase()] || '#3b82f6';
 }
 
-// --- Перевод ---
+// --- Глобальный тултип (для sparkline) ---
+function showGlobalTooltip(x, y, html) {
+    globalTooltip.innerHTML = html;
+    globalTooltip.style.display = 'block';
+    globalTooltip.style.left = x + 'px';
+    globalTooltip.style.top = y + 'px';
+}
+function hideGlobalTooltip() {
+    globalTooltip.style.display = 'none';
+}
+
+// --- Перевод описания ---
 function splitIntoChunks(text, maxLen) {
     if (text.length <= maxLen) return [text];
     const words = text.split(' ');
@@ -194,6 +206,7 @@ function displayCryptoData() {
     document.querySelectorAll('.watchlist-star').forEach(btn => {
         btn.addEventListener('click', (e) => { e.stopPropagation(); toggleWatchlist(btn.dataset.id); });
     });
+    attachSparklineTooltips();
 }
 
 function makeSparkline(prices) {
@@ -208,8 +221,27 @@ function makeSparkline(prices) {
     for (let i = 1; i < prices.length; i++) {
         path += ` L ${i * step} ${height - ((prices[i] - min) / range) * height}`;
     }
-    return `<svg class="sparkline" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    return `<svg class="sparkline" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" data-prices="${JSON.stringify(prices)}">
         <path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
+}
+
+// --- Интерактив sparkline ---
+function attachSparklineTooltips() {
+    document.querySelectorAll('.sparkline').forEach(svg => {
+        if (svg._bound) return;
+        svg._bound = true;
+        let prices;
+        try { prices = JSON.parse(svg.dataset.prices); } catch (e) { return; }
+        if (!prices || !prices.length) return;
+        svg.addEventListener('mousemove', (e) => {
+            const r = svg.getBoundingClientRect();
+            const ratio = (e.clientX - r.left) / r.width;
+            let idx = Math.round(ratio * (prices.length - 1));
+            idx = Math.max(0, Math.min(prices.length - 1, idx));
+            showGlobalTooltip(e.clientX, e.clientY, formatPrice(prices[idx]));
+        });
+        svg.addEventListener('mouseleave', hideGlobalTooltip);
+    });
 }
 
 function displayLeaders() {
@@ -287,6 +319,7 @@ function renderCoinPage(details, chart, descInfo) {
             </div>
         </div>`;
     drawChart(prices);
+    setupChartInteraction(document.getElementById('coinChart'), chart.prices);
 }
 
 function drawChart(prices) {
@@ -315,9 +348,55 @@ function drawChart(prices) {
     ctx.stroke();
 }
 
+// --- Интерактив большого графика ---
+function setupChartInteraction(canvas, points) {
+    if (!canvas || !points || !points.length) return;
+    const container = canvas.parentElement;
+    let crosshair = container.querySelector('.chart-crosshair');
+    let tooltip = container.querySelector('.chart-tooltip');
+    if (!crosshair) { crosshair = document.createElement('div'); crosshair.className = 'chart-crosshair'; container.appendChild(crosshair); }
+    if (!tooltip) { tooltip = document.createElement('div'); tooltip.className = 'chart-tooltip'; container.appendChild(tooltip); }
+
+    const prices = points.map(p => p[1]);
+    const ts = points.map(p => p[0]);
+    const rect = canvas.getBoundingClientRect();
+    const width = rect.width, height = rect.height, padding = 20;
+    const min = Math.min(...prices), max = Math.max(...prices);
+    const range = max - min || 1;
+    const step = (width - padding * 2) / (prices.length - 1);
+
+    canvas.addEventListener('mousemove', (e) => {
+        const r = canvas.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        let idx = Math.round((x - padding) / step);
+        idx = Math.max(0, Math.min(prices.length - 1, idx));
+        const cx = padding + idx * step;
+        const cy = height - padding - ((prices[idx] - min) / range) * (height - padding * 2);
+
+        crosshair.style.left = (cx + canvas.offsetLeft) + 'px';
+        crosshair.style.opacity = '1';
+
+        const dateStr = new Date(ts[idx]).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        tooltip.innerHTML = `<div class="tt-price">${formatPrice(prices[idx])}</div><div class="tt-date">${dateStr}</div>`;
+        tooltip.style.opacity = '1';
+
+        let ttLeft = cx + canvas.offsetLeft + 12;
+        if (ttLeft + tooltip.offsetWidth > container.clientWidth) ttLeft = cx + canvas.offsetLeft - tooltip.offsetWidth - 12;
+        let ttTop = cy + canvas.offsetTop - tooltip.offsetHeight - 12;
+        if (ttTop < 0) ttTop = cy + canvas.offsetTop + 12;
+        tooltip.style.left = ttLeft + 'px';
+        tooltip.style.top = ttTop + 'px';
+    });
+    canvas.addEventListener('mouseleave', () => {
+        crosshair.style.opacity = '0';
+        tooltip.style.opacity = '0';
+    });
+}
+
 function closeCoinPage() {
     document.getElementById('mainView').style.display = 'block';
     document.getElementById('coinView').style.display = 'none';
+    hideGlobalTooltip();
 }
 
 document.querySelectorAll('#cryptoTable th').forEach((th, i) => {
