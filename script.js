@@ -573,4 +573,197 @@ function drawChart(points) {
         const idx = Math.round((t / ticks) * (n - 1));
         const x = xFor(idx);
         ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x, padT); ctx
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+        const d = new Date(times[idx]);
+        let label;
+        if (currentChartDays === 1) {
+            label = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        } else if (currentChartDays === 'max' || currentChartDays >= 365) {
+            label = d.toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' });
+        } else {
+            label = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+        }
+        ctx.fillStyle = labelColor; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(label, x, padT + plotH + 8);
+    }
+    const isUp = prices[prices.length - 1] >= prices[0];
+    const color = isUp ? getVar('--positive') || '#10b981' : getVar('--negative') || '#ef4444';
+    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    grad.addColorStop(0, isUp ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.beginPath();
+    ctx.moveTo(xFor(0), padT + plotH);
+    prices.forEach((p, i) => ctx.lineTo(xFor(i), yFor(p)));
+    ctx.lineTo(xFor(n - 1), padT + plotH);
+    ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.beginPath();
+    prices.forEach((p, i) => { const x = xFor(i), y = yFor(p); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.stroke();
+}
+
+function setupChartInteraction(canvas, points) {
+    if (!canvas || !points || !points.length) return;
+    const container = canvas.parentElement;
+    let crosshair = container.querySelector('.chart-crosshair');
+    let tooltip = container.querySelector('.chart-tooltip');
+    if (!crosshair) { crosshair = document.createElement('div'); crosshair.className = 'chart-crosshair'; container.appendChild(crosshair); }
+    if (!tooltip) { tooltip = document.createElement('div'); tooltip.className = 'chart-tooltip'; container.appendChild(tooltip); }
+    const prices = points.map(p => p[1]);
+    const ts = points.map(p => p[0]);
+    const { padL, padT, plotW, plotH } = chartLayout(canvas);
+    const min = Math.min(...prices), max = Math.max(...prices);
+    const range = max - min || 1;
+    const n = prices.length;
+    const step = plotW / (n - 1);
+    canvas.addEventListener('mousemove', (e) => {
+        const r = canvas.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        let idx = Math.round((x - padL) / step);
+        idx = Math.max(0, Math.min(n - 1, idx));
+        const cx = padL + idx * step;
+        const cy = padT + (1 - (prices[idx] - min) / range) * plotH;
+        crosshair.style.left = (cx + canvas.offsetLeft) + 'px';
+        crosshair.style.opacity = '1';
+        const dateStr = new Date(ts[idx]).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        tooltip.innerHTML = `<div class="tt-price">${formatPrice(prices[idx])}</div><div class="tt-date">${dateStr}</div>`;
+        tooltip.style.opacity = '1';
+        let ttLeft = cx + canvas.offsetLeft + 12;
+        if (ttLeft + tooltip.offsetWidth > container.clientWidth) ttLeft = cx + canvas.offsetLeft - tooltip.offsetWidth - 12;
+        let ttTop = cy + canvas.offsetTop - tooltip.offsetHeight - 12;
+        if (ttTop < 0) ttTop = cy + canvas.offsetTop + 12;
+        tooltip.style.left = ttLeft + 'px';
+        tooltip.style.top = ttTop + 'px';
+    });
+    canvas.addEventListener('mouseleave', () => { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
+}
+
+function closeCoinPage() {
+    document.getElementById('mainView').style.display = 'block';
+    document.getElementById('coinView').style.display = 'none';
+    hideGlobalTooltip();
+}
+
+document.querySelectorAll('#cryptoTable th[data-col]').forEach((th, i) => {
+    th.addEventListener('click', () => {
+        if (sortCol === i) sortAsc = !sortAsc; else { sortCol = i; sortAsc = true; }
+        displayCryptoData();
+    });
+});
+
+const searchInput = document.getElementById('searchInput');
+const clearBtn = document.getElementById('clearSearch');
+searchInput.addEventListener('input', () => {
+    clearBtn.style.display = searchInput.value ? 'flex' : 'none';
+    displayCryptoData();
+});
+clearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    clearBtn.style.display = 'none';
+    displayCryptoData();
+    searchInput.focus();
+});
+
+document.getElementById('currencySelect').addEventListener('change', (e) => { currentCurrency = e.target.value; fetchCryptoData(); });
+document.getElementById('watchlistToggle').addEventListener('click', () => {
+    showWatchlistOnly = !showWatchlistOnly;
+    document.getElementById('watchlistToggle').classList.toggle('active');
+    displayCryptoData();
+});
+document.getElementById('backButton').addEventListener('click', closeCoinPage);
+
+fetchCryptoData();
+loadFx();
+setInterval(fetchCryptoData, 90000);
+setInterval(loadFx, FX_CACHE_TTL);
+
+// ============================================================
+// НОВОСТИ: только ForkLog
+// ============================================================
+const RSS_SOURCES = {
+    forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' }
+};
+const RSS_CACHE_KEY = 'coinradar_news_cache_v4';
+const RSS_CACHE_TTL = 15 * 60 * 1000;
+let newsLoaded = false;
+let allNewsItems = [];
+
+async function loadNews() {
+    const container = document.getElementById('newsList');
+    const cached = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || 'null');
+    if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL) && Array.isArray(cached.items)) {
+        allNewsItems = cached.items.filter(n => RSS_SOURCES[n.source]);
+        allNewsItems.forEach((n, i) => n.uid = i);
+        renderNews();
+        newsLoaded = true;
+        return;
+    }
+    container.innerHTML = '<div class="loading">Загрузка новостей...</div>';
+    const results = await Promise.allSettled(
+        Object.entries(RSS_SOURCES).map(([key, src]) =>
+            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}&count=20`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status !== 'ok') throw new Error('RSS error');
+                    return data.items.map(item => ({
+                        source: key, sourceName: src.name,
+                        title: item.title, link: item.link, pubDate: item.pubDate,
+                        content: item.content || item.description || ''
+                    }));
+                })
+        )
+    );
+    allNewsItems = [];
+    results.forEach(r => { if (r.status === 'fulfilled' && Array.isArray(r.value)) allNewsItems.push(...r.value); });
+    allNewsItems.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+    allNewsItems.forEach((n, i) => n.uid = i);
+    localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
+    renderNews();
+    newsLoaded = true;
+}
+
+function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html || '';
+    return (tmp.textContent || tmp.innerText || '').trim();
+}
+
+function renderNews() {
+    const container = document.getElementById('newsList');
+    if (allNewsItems.length === 0) {
+        container.innerHTML = '<div class="news-empty">⚠️ Не удалось загрузить новости. Попробуйте позже.</div>';
+        return;
+    }
+    container.innerHTML = allNewsItems.map(n => {
+        const date = new Date(n.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const excerpt = stripHtml(n.content).slice(0, 150);
+        return `
+        <div class="news-card" onclick="openArticle(${n.uid})">
+            <span class="news-source">${n.sourceName}</span>
+            <div class="news-title">${n.title}</div>
+            <div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '…' : ''}</div>
+            <div class="news-meta">
+                <span class="news-date">${date}</span>
+                <span class="news-read-more">Читать →</span>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function openArticle(uid) {
+    const article = allNewsItems.find(n => n.uid === uid);
+    if (!article) return;
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-article').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const container = document.getElementById('articleContent');
+    const date = new Date(article.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    container.innerHTML = `
+        <h1>${article.title}</h1>
+        <div class="post-meta-bar"><span>${article.sourceName}</span><span>${date}</span></div>
+        <div class="post-content">${article.content}</div>
+        <a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">Источник: ${article.sourceName} →</a>`;
+}
+
+document.getElementById('backToNews').addEventListener('click', () => switchView('news'));
