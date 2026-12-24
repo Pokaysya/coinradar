@@ -10,16 +10,6 @@ let retryCount = 0;
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
 
-// Прокси картинок: обходим блокировку хотлинка CoinGecko-CDN на GitHub Pages
-function proxyImg(url) {
-    if (!url) return url;
-    if (url.includes('coingecko.com')) {
-        const clean = url.replace(/^https?:\/\//, '');
-        return 'https://images.weserv.nl/?url=' + encodeURIComponent(clean);
-    }
-    return url;
-}
-
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -43,7 +33,8 @@ function colorForSymbol(symbol) {
         bnb: '#f3ba2f', xrp: '#000000', sol: '#9945ff', doge: '#c2a633',
         ada: '#0033ad', dot: '#e6007a', matic: '#8247e5', shib: '#ffa409',
         trx: '#eb0029', link: '#2a5ada', avax: '#e84142', cake: '#d1884f',
-        strk: '#000000', tusd: '#0074d4'
+        strk: '#000000', tusd: '#0074d4', pump: '#ff6b9d', vvv: '#6366f1',
+        pearl: '#a855f7', morpho: '#14b8a6', rain: '#3b82f6'
     };
     return colors[(symbol || '').toLowerCase()] || '#3b82f6';
 }
@@ -58,7 +49,7 @@ function hideGlobalTooltip() {
     globalTooltip.style.display = 'none';
 }
 
-// --- Описание: вариант А. Русский только если реально есть у CoinGecko, иначе EN. Без машинного перевода. ---
+// --- Описание: вариант А. Русский только если реально есть у CoinGecko, иначе EN. ---
 function getDescription(details) {
     if (details.description && details.description.ru && details.description.ru.trim()) {
         return { text: details.description.ru.trim(), source: 'ru' };
@@ -157,9 +148,10 @@ function displayCryptoData() {
             img.referrerPolicy = 'no-referrer';
             img.onload = () => {
                 const icon = document.getElementById(`icon-${crypto.id}`);
-                if (icon) icon.outerHTML = `<img class="crypto-img" src="${proxyImg(crypto.image)}" alt="${crypto.name}" referrerpolicy="no-referrer">`;
+                if (icon) icon.outerHTML = `<img class="crypto-img" src="${crypto.image}" alt="${crypto.name}" referrerpolicy="no-referrer">`;
             };
-            img.src = proxyImg(crypto.image);
+            img.onerror = () => { /* кружок остаётся */ };
+            img.src = crypto.image;
         }
         row.insertCell().textContent = formatPrice(crypto.current_price);
         const c24 = crypto.price_change_percentage_24h;
@@ -218,18 +210,23 @@ function attachSparklineTooltips() {
     });
 }
 
-// Лидеры с картинками
+// Лидеры с fallback на кружок при ошибке загрузки картинки
 function displayLeaders() {
     const valid = currentData.filter(c => c.price_change_percentage_24h !== null);
     const gainers = [...valid].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h).slice(0, 3);
     const losers = [...valid].sort((a, b) => a.price_change_percentage_24h - b.price_change_percentage_24h).slice(0, 3);
 
-    const render = (arr, cls, sign) => arr.map(c => `
+    const render = (arr, cls, sign) => arr.map(c => {
+        const letter = (c.symbol || '?').toUpperCase()[0];
+        const bg = colorForSymbol(c.symbol);
+        return `
         <div class="leader-item" onclick="openCoinPage('${c.id}')">
-            <img class="leader-icon" src="${proxyImg(c.image)}" alt="${c.name}" referrerpolicy="no-referrer">
+            <img class="leader-icon" src="${c.image}" alt="${c.name}" referrerpolicy="no-referrer"
+                 onerror="this.outerHTML='<div class=\\'leader-icon-fallback\\' style=\\'background:${bg}\\'>${letter}</div>'">
             <span class="leader-name">${c.name} (${c.symbol.toUpperCase()})</span>
             <span class="leader-change ${cls}">${sign}${c.price_change_percentage_24h.toFixed(2)}%</span>
-        </div>`).join('');
+        </div>`;
+    }).join('');
 
     document.getElementById('topGainers').innerHTML = render(gainers, 'positive', '+');
     document.getElementById('topLosers').innerHTML = render(losers, 'negative', '');
@@ -265,7 +262,8 @@ function renderCoinPage(details, chart, descInfo) {
     if (descInfo.source === 'en') badgeHtml = `<span class="desc-badge">⚠️ Русский перевод недоступен — оригинал (EN)</span>`;
     document.getElementById('coinContent').innerHTML = `
         <div class="coin-header">
-            <img src="${proxyImg(details.image.large)}" alt="${details.name}" referrerpolicy="no-referrer">
+            <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer"
+                 onerror="this.style.display='none'">
             <div>
                 <h2>${details.name} <span class="symbol">${details.symbol.toUpperCase()}</span></h2>
                 <p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #${details.market_cap_rank}</p>
