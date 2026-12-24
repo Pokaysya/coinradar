@@ -11,7 +11,7 @@ const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
 
 // ============================================================
-// НАВИГАЦИЯ МЕЖДУ VIEW
+// НАВИГАЦИЯ
 // ============================================================
 function switchView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -22,9 +22,7 @@ function switchView(viewName) {
     if (btn) btn.classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // Ленивая загрузка
     if (viewName === 'news' && !newsLoaded) loadNews();
-    if (viewName === 'blog') renderBlogList();
 }
 
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -32,7 +30,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 // ============================================================
-// РЫНОК: форматирование, цвета, прокси
+// РЫНОК
 // ============================================================
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
@@ -421,15 +419,14 @@ fetchCryptoData();
 setInterval(fetchCryptoData, 90000);
 
 // ============================================================
-// НОВОСТИ: RSS через rss2json
+// НОВОСТИ: только русские (ForkLog + Bits.media)
 // ============================================================
 const RSS_SOURCES = {
     forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' },
-    bits: { name: 'Bits.media', url: 'https://bits.media/feed/' },
-    coindesk: { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }
+    bits: { name: 'Bits.media', url: 'https://bits.media/feed/' }
 };
 const RSS_CACHE_KEY = 'coinradar_news_cache';
-const RSS_CACHE_TTL = 15 * 60 * 1000; // 15 минут
+const RSS_CACHE_TTL = 15 * 60 * 1000;
 let newsLoaded = false;
 let allNewsItems = [];
 let currentNewsSource = 'all';
@@ -449,18 +446,18 @@ async function loadNews() {
     
     const results = await Promise.allSettled(
         Object.entries(RSS_SOURCES).map(([key, src]) =>
-            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}&count=10`)
+            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}&count=15`)
                 .then(r => r.json())
                 .then(data => {
                     if (data.status !== 'ok') throw new Error('RSS error');
                     return data.items.map(item => ({
+                        id: key + '_' + btoa(item.link).slice(0, 12),
                         source: key,
                         sourceName: src.name,
                         title: item.title,
                         link: item.link,
                         pubDate: item.pubDate,
-                        thumbnail: item.thumbnail || item.enclosure?.link || null,
-                        description: stripHtml(item.description || '').slice(0, 180)
+                        content: item.content || item.description || ''
                     }));
                 })
         )
@@ -473,18 +470,11 @@ async function loadNews() {
         }
     });
 
-    // Сортировка по дате (новые сверху)
     allNewsItems.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
 
     localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
     renderNews();
     newsLoaded = true;
-}
-
-function stripHtml(html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    return tmp.textContent || tmp.innerText || '';
 }
 
 function renderNews() {
@@ -500,17 +490,24 @@ function renderNews() {
 
     container.innerHTML = filtered.map(n => {
         const date = new Date(n.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const excerpt = stripHtml(n.content).slice(0, 150);
         return `
-        <a class="news-card" href="${n.link}" target="_blank" rel="noopener">
+        <div class="news-card" onclick="openArticle('${n.id}')">
             <span class="news-source">${n.sourceName}</span>
             <div class="news-title">${n.title}</div>
-            <div class="news-excerpt">${n.description}${n.description.length >= 180 ? '...' : ''}</div>
+            <div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '...' : ''}</div>
             <div class="news-meta">
                 <span class="news-date">${date}</span>
                 <span class="news-read-more">Читать →</span>
             </div>
-        </a>`;
+        </div>`;
     }).join('');
+}
+
+function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return tmp.textContent || tmp.innerText || '';
 }
 
 document.querySelectorAll('.source-btn').forEach(btn => {
@@ -522,157 +519,30 @@ document.querySelectorAll('.source-btn').forEach(btn => {
     });
 });
 
-// ============================================================
-// БЛОГ: статьи из posts.json + markdown через marked.js
-// ============================================================
-// Чтобы добавить новую статью:
-// 1. Создай файл posts/slug.md в репозитории
-// 2. Добавь запись в массив POSTS_LIST ниже
-const POSTS_LIST = [
-    {
-        slug: 'xrp-prognoz-2030',
-        title: 'XRP в 2030: реальный взгляд без хайпа',
-        excerpt: 'Разбираем факторы, которые реально влияют на цену XRP: институциональное внедрение, регуляция, ISO 20022. Без сказок про $589.',
-        date: '2026-12-20',
-        author: 'Команда CoinRadar',
-        tags: ['XRP', 'Аналитика', 'Прогноз'],
-        readTime: '7 мин'
-    }
-    // Добавляй новые статьи сюда
-];
+function openArticle(id) {
+    const article = allNewsItems.find(n => n.id === id);
+    if (!article) return;
 
-let blogPostsCache = {};
-
-function renderBlogList() {
-    const container = document.getElementById('blogList');
-    if (POSTS_LIST.length === 0) {
-        container.innerHTML = '<div class="loading">Статей пока нет. Загляни позже!</div>';
-        return;
-    }
-    container.innerHTML = POSTS_LIST.map(post => {
-        const date = new Date(post.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-        return `
-        <div class="blog-card" onclick="openPost('${post.slug}')">
-            <div class="blog-tags">
-                ${post.tags.map(t => `<span class="blog-tag">${t}</span>`).join('')}
-            </div>
-            <div class="blog-title">${post.title}</div>
-            <div class="blog-excerpt">${post.excerpt}</div>
-            <div class="blog-meta">
-                <span class="blog-author">${post.author}</span>
-                <span>${date} · ${post.readTime}</span>
-            </div>
-        </div>`;
-    }).join('');
-}
-
-async function openPost(slug) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.getElementById('view-post').classList.add('active');
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-article').classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    const container = document.getElementById('postContent');
-    container.innerHTML = '<div class="loading">Загрузка статьи...</div>';
-
-    // Удаляем старый Giscus если был
-    const oldGiscus = document.querySelector('#giscus-container script[src*="giscus"]');
-    if (oldGiscus) oldGiscus.remove();
-    const oldFrame = document.querySelector('#giscus-container iframe');
-    if (oldFrame) oldFrame.remove();
-
-    try {
-        // Пробуем загрузить .md файл из папки posts/
-        let mdContent = blogPostsCache[slug];
-        if (!mdContent) {
-            const resp = await fetch(`posts/${slug}.md`);
-            if (!resp.ok) throw new Error('Файл не найден');
-            mdContent = await resp.text();
-            blogPostsCache[slug] = mdContent;
-        }
-
-        const postMeta = POSTS_LIST.find(p => p.slug === slug);
-        if (!postMeta) throw new Error('Метаданные не найдены');
-
-        // Парсим frontmatter (если есть) и контент
-        const { meta, content } = parseFrontmatter(mdContent);
-        const htmlContent = marked.parse(content);
-        const date = new Date(postMeta.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-
-        container.innerHTML = `
-            <h1>${postMeta.title}</h1>
-            <div class="post-meta-bar">
-                <span class="blog-author">✍️ ${postMeta.author}</span>
-                <span>📅 ${date}</span>
-                <span>⏱️ ${postMeta.readTime}</span>
-                <div class="blog-tags">
-                    ${postMeta.tags.map(t => `<span class="blog-tag">${t}</span>`).join('')}
-                </div>
-            </div>
-            <div class="post-content">${htmlContent}</div>
-        `;
-
-        // Загружаем Giscus
-        loadGiscus(slug);
-    } catch (error) {
-        console.error('Ошибка загрузки поста:', error);
-        container.innerHTML = `
-            <h1>${POSTS_LIST.find(p => p.slug === slug)?.title || 'Статья'}</h1>
-            <div class="post-content"><p>⚠️ Не удалось загрузить текст статьи. Попробуйте позже.</p></div>
-        `;
-    }
-}
-
-function parseFrontmatter(md) {
-    const match = md.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-    if (!match) return { meta: {}, content: md };
-    const meta = {};
-    match[1].split('\n').forEach(line => {
-        const [key, ...vals] = line.split(':');
-        if (key && vals.length) meta[key.trim()] = vals.join(':').trim();
+    const container = document.getElementById('articleContent');
+    const date = new Date(article.pubDate).toLocaleDateString('ru-RU', { 
+        day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' 
     });
-    return { meta, content: match[2] };
+
+    container.innerHTML = `
+        <h1>${article.title}</h1>
+        <div class="post-meta-bar">
+            <span>${article.sourceName}</span>
+            <span>${date}</span>
+        </div>
+        <div class="post-content">${article.content}</div>
+        <a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">
+            Источник: ${article.sourceName} →
+        </a>
+    `;
 }
 
-document.getElementById('backToBlog').addEventListener('click', () => switchView('blog'));
-
-// ============================================================
-// GISCUS: комментарии через GitHub Discussions
-// ============================================================
-function loadGiscus(postId) {
-    const container = document.getElementById('giscus-container');
-    
-    // ЗАМЕНИ эти значения на свои после настройки на giscus.app
-    const GISCUS_REPO = 'pokaysya/coinradar'; // твой репо
-    const GISCUS_REPO_ID = 'ЗАМЕНИ_НА_СВОЙ_R'; // получить на giscus.app
-    const GISCUS_CATEGORY = 'Announcements'; // категория Discussions
-    const GISCUS_CATEGORY_ID = 'ЗАМЕНИ_НА_СВОЙ_C'; // получить на giscus.app
-
-    // Если ID не заменены — показываем плейсхолдер
-    if (GISCUS_REPO_ID.includes('ЗАМЕНИ') || GISCUS_CATEGORY_ID.includes('ЗАМЕНИ')) {
-        container.innerHTML += `
-            <div class="giscus-placeholder">
-                <p>💬 Комментарии скоро появятся</p>
-                <p style="font-size: 0.85em; margin-top: 8px;">Владелец сайта настраивает Giscus через giscus.app</p>
-            </div>`;
-        return;
-    }
-
-    const script = document.createElement('script');
-    script.src = 'https://giscus.app/client.js';
-    script.setAttribute('data-repo', GISCUS_REPO);
-    script.setAttribute('data-repo-id', GISCUS_REPO_ID);
-    script.setAttribute('data-category', GISCUS_CATEGORY);
-    script.setAttribute('data-category-id', GISCUS_CATEGORY_ID);
-    script.setAttribute('data-mapping', 'specific');
-    script.setAttribute('data-term', postId);
-    script.setAttribute('data-strict', '0');
-    script.setAttribute('data-reactions-enabled', '1');
-    script.setAttribute('data-emit-metadata', '0');
-    script.setAttribute('data-input-position', 'bottom');
-    script.setAttribute('data-theme', 'dark_dimmed');
-    script.setAttribute('data-lang', 'ru');
-    script.setAttribute('crossorigin', 'anonymous');
-    script.async = true;
-    container.appendChild(script);
-}
+document.getElementById('backToNews').addEventListener('click', () => switchView('news'));

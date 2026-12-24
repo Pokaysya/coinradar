@@ -7,7 +7,6 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0e1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0e1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
     <header>
@@ -19,7 +18,7 @@
                     <option value="rub">RUB ₽</option>
                 </select>
             </div>
-            <div class="brand">
+            <a href="https://coinradar.ru" class="brand">
                 <svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true">
                     <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
                     <circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/>
@@ -30,15 +29,14 @@
                     <circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/>
                 </svg>
                 <h1>CoinRadar</h1>
-            </div>
+            </a>
             <div class="header-right">
                 <button id="themeToggle" class="theme-btn">🌙</button>
             </div>
         </div>
         <nav class="main-nav">
-            <button class="nav-btn active" data-view="market">📊 Рынок</button>
-            <button class="nav-btn" data-view="news">📰 Новости</button>
-            <button class="nav-btn" data-view="blog">✍️ Блог</button>
+            <button class="nav-btn active" data-view="market">Рынок</button>
+            <button class="nav-btn" data-view="news">Новости</button>
         </nav>
         <p class="subtitle">Мониторинг криптовалют в реальном времени</p>
     </header>
@@ -94,43 +92,29 @@
         <!-- НОВОСТИ -->
         <section id="view-news" class="view">
             <div class="section-header">
-                <h2>📰 Новости криптоиндустрии</h2>
-                <p class="section-desc">Автоматическая лента из ForkLog, Bits.media и CoinDesk</p>
+                <h2>Новости криптоиндустрии</h2>
+                <p class="section-desc">ForkLog и Bits.media</p>
             </div>
             <div class="news-controls">
                 <button class="source-btn active" data-source="all">Все</button>
                 <button class="source-btn" data-source="forklog">ForkLog</button>
                 <button class="source-btn" data-source="bits">Bits.media</button>
-                <button class="source-btn" data-source="coindesk">CoinDesk</button>
             </div>
             <div id="newsList" class="news-grid">
                 <div class="loading">Загрузка новостей...</div>
             </div>
         </section>
 
-        <!-- БЛОГ -->
-        <section id="view-blog" class="view">
-            <div class="section-header">
-                <h2>✍️ Авторские статьи</h2>
-                <p class="section-desc">Разборы, прогнозы и аналитика от команды CoinRadar</p>
-            </div>
-            <div id="blogList" class="blog-grid"></div>
-        </section>
-
-        <!-- ОДНА СТАТЬЯ БЛОГА -->
-        <section id="view-post" class="view">
-            <button id="backToBlog" class="back-btn">← Назад к блогу</button>
-            <article id="postContent" class="post-article"></article>
-            <div id="giscus-container" class="comments-section">
-                <h3>💬 Обсуждение</h3>
-                <!-- Giscus вставится сюда автоматически -->
-            </div>
+        <!-- ОДНА НОВОСТЬ -->
+        <section id="view-article" class="view">
+            <button id="backToNews" class="back-btn">← Назад к новостям</button>
+            <article id="articleContent" class="post-article"></article>
         </section>
     </main>
 
     <footer>
         <div class="container">
-            <p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog, Bits.media, CoinDesk.</p>
+            <p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog, Bits.media.</p>
         </div>
     </footer>
 
