@@ -11,14 +11,15 @@ let fxRates = null;
 // Для графика с периодами
 let currentCoinId = null;
 let currentChartDays = 7;
-let chartPoints = []; // кэшированные точки текущего периода
-let chartInteractionBound = false; // флаг: повешен ли слушатель мыши
+let chartPoints = [];
+let chartInteractionBound = false;
+let isChartLoading = false; // дебаунс
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
 
 // ============================================================
-// ТОСТ (всплывающее окошко)
+// ТОСТ
 // ============================================================
 function showToast(msg) {
     const toast = document.getElementById('toast');
@@ -28,7 +29,7 @@ function showToast(msg) {
 }
 
 // ============================================================
-// ТЕМА: светлая по умолчанию, запоминается в localStorage
+// ТЕМА
 // ============================================================
 function applyTheme(theme) {
     if (theme === 'dark') {
@@ -69,20 +70,20 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 // ============================================================
-// КУРСЫ ВАЛЮТ — некликабельные
+// КУРСЫ ВАЛЮТ
 // ============================================================
 const FX_CACHE_KEY = 'coinradar_fx';
 const FX_CACHE_TTL = 60 * 60 * 1000;
 
 async function loadFx() {
-    const container = document.getElementById('fxCards');
     const cached = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
     if (cached && (Date.now() - cached.ts < FX_CACHE_TTL) && cached.rates) {
         fxRates = cached.rates;
         renderFx();
         return;
     }
-    container.innerHTML = '<span class="fx-loading">Курсы…</span>';
+    document.getElementById('fxUsdRub').textContent = '…';
+    document.getElementById('fxEurRub').textContent = '…';
     try {
         const r = await fetch('https://open.er-api.com/v6/latest/USD');
         const data = await r.json();
@@ -91,7 +92,8 @@ async function loadFx() {
         localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ ts: Date.now(), rates: fxRates }));
         renderFx();
     } catch (e) {
-        container.innerHTML = '<span class="fx-loading">Курсы недоступны</span>';
+        document.getElementById('fxUsdRub').textContent = '—';
+        document.getElementById('fxEurRub').textContent = '—';
     }
 }
 
@@ -103,15 +105,8 @@ function renderFx() {
     if (!fxRates) return;
     const usdRub = fxRates.RUB;
     const eurRub = fxRates.RUB / fxRates.EUR;
-    const cards = [
-        { pair: 'USD/RUB', value: fmtNum(usdRub, 2) },
-        { pair: 'EUR/RUB', value: fmtNum(eurRub, 2) }
-    ];
-    document.getElementById('fxCards').innerHTML = cards.map(c => `
-        <div class="fx-card">
-            <span class="fx-pair">${c.pair}</span>
-            <span class="fx-value">${c.value}</span>
-        </div>`).join('');
+    document.getElementById('fxUsdRub').textContent = fmtNum(usdRub, 2);
+    document.getElementById('fxEurRub').textContent = fmtNum(eurRub, 2);
 }
 
 // ============================================================
@@ -342,7 +337,6 @@ function displayCryptoData() {
     updateSortArrows();
 }
 
-// --- Стрелки сортировки ---
 function updateSortArrows() {
     document.querySelectorAll('#cryptoTable th[data-col]').forEach((th, i) => {
         const arrow = th.querySelector('.sort-arrow');
@@ -420,7 +414,8 @@ function toggleWatchlist(id) {
 async function openCoinPage(id) {
     currentCoinId = id;
     currentChartDays = 7;
-    chartInteractionBound = false; // сбрасываем флаг — пересоздадим слушатель
+    chartInteractionBound = false;
+    isChartLoading = false;
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'block';
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
@@ -486,9 +481,10 @@ function renderCoinPage(details, descText) {
             </div>
         </div>`;
 
-    // Обработчики периодов
+    // Обработчики периодов с дебаунсом
     document.querySelectorAll('.period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+            if (isChartLoading) return; // игнорируем клики во время загрузки
             document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             const days = btn.dataset.days;
@@ -499,7 +495,7 @@ function renderCoinPage(details, descText) {
 }
 
 // ============================================================
-// ГРАФИК с периодами — ИСПРАВЛЕННАЯ ВЕРСИЯ
+// ГРАФИК — ИСПРАВЛЕННАЯ ВЕРСИЯ
 // ============================================================
 function chartLayout(canvas) {
     const rect = canvas.getBoundingClientRect();
@@ -515,7 +511,6 @@ function axisPrice(v) {
 }
 function getVar(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
 
-// Безопасные min/max без spread (избегает RangeError на больших массивах)
 function safeMin(arr) {
     let m = arr[0];
     for (let i = 1; i < arr.length; i++) if (arr[i] < m) m = arr[i];
@@ -540,32 +535,50 @@ function downsample(points, maxPoints) {
 async function loadChart(id, days) {
     const canvas = document.getElementById('coinChart');
     if (!canvas) return;
-    canvas.style.display = 'block';
-    // Сброс предыдущего тултипа/крестлайна
+    if (isChartLoading) return; // дебаунс
+    isChartLoading = true;
+
     const container = canvas.parentElement;
-    const oldCrosshair = container.querySelector('.chart-crosshair');
-    const oldTooltip = container.querySelector('.chart-tooltip');
-    if (oldCrosshair) oldCrosshair.remove();
-    if (oldTooltip) oldTooltip.remove();
+    // Удаляем старые errDiv и лоадеры
+    container.querySelectorAll('.chart-error, .chart-loader').forEach(el => el.remove());
+    // Скрываем canvas, показываем лоадер
+    canvas.style.display = 'none';
+    const loader = document.createElement('div');
+    loader.className = 'chart-loader';
+    loader.textContent = 'Загрузка графика…';
+    container.appendChild(loader);
+
+    // Сброс тултипа/крестлайна
+    container.querySelectorAll('.chart-crosshair, .chart-tooltip').forEach(el => el.remove());
     chartInteractionBound = false;
 
     try {
         const data = await fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=${days}`);
         let points = data.prices;
-        // Прореживание для любого периода >400 точек
         if (points.length > 400) {
             points = downsample(points, 400);
         }
         chartPoints = points;
+        // Убираем лоадер, показываем canvas
+        loader.remove();
+        canvas.style.display = 'block';
         drawChart(points);
         setupChartInteraction(canvas, points);
     } catch (e) {
         console.error('Ошибка графика:', e);
+        loader.remove();
         canvas.style.display = 'none';
         const errDiv = document.createElement('div');
-        errDiv.style.cssText = 'text-align:center;padding:40px;color:var(--text-secondary);';
-        errDiv.textContent = '⚠️ График недоступен. Попробуйте другой период.';
+        errDiv.className = 'chart-error';
+        // Отдельный текст для 429
+        if (e.message && e.message.includes('лимит')) {
+            errDiv.textContent = '⚠️ Лимит API исчерпан. Подождите минуту и попробуйте снова.';
+        } else {
+            errDiv.textContent = '⚠️ График недоступен. Попробуйте другой период.';
+        }
         container.appendChild(errDiv);
+    } finally {
+        isChartLoading = false;
     }
 }
 
@@ -633,10 +646,9 @@ function drawChart(points) {
     ctx.stroke();
 }
 
-// Слушатель мыши вешается ОДИН раз на canvas. Данные берутся из chartPoints (обновляются при смене периода).
 function setupChartInteraction(canvas, points) {
     if (!canvas || !points || !points.length) return;
-    if (chartInteractionBound) return; // уже повешен — не дублируем
+    if (chartInteractionBound) return;
     chartInteractionBound = true;
 
     const container = canvas.parentElement;

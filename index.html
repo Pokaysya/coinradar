@@ -25,8 +25,15 @@
                 <h1>CoinRadar</h1>
             </a>
             <div class="header-right">
-                <div class="fx-cards" id="fxCards"></div>
-                <div class="header-controls">
+                <div class="fx-square">
+                    <div class="fx-card">
+                        <span class="fx-pair">USD/RUB</span>
+                        <span class="fx-value" id="fxUsdRub">—</span>
+                    </div>
+                    <div class="fx-card">
+                        <span class="fx-pair">EUR/RUB</span>
+                        <span class="fx-value" id="fxEurRub">—</span>
+                    </div>
                     <select id="currencySelect">
                         <option value="usd">USD $</option>
                         <option value="eur">EUR €</option>
