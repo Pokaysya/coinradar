@@ -21,16 +21,14 @@ function switchView(viewName) {
     const btn = document.querySelector(`.nav-btn[data-view="${viewName}"]`);
     if (btn) btn.classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-
     if (viewName === 'news' && !newsLoaded) loadNews();
 }
-
 document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 
 // ============================================================
-// РЫНОК
+// РЫНОК: хелперы
 // ============================================================
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
@@ -60,7 +58,6 @@ function colorForSymbol(symbol) {
     };
     return colors[(symbol || '').toLowerCase()] || '#3b82f6';
 }
-
 function showGlobalTooltip(x, y, html) {
     globalTooltip.innerHTML = html;
     globalTooltip.style.display = 'block';
@@ -76,6 +73,51 @@ function getDescription(details) {
     const en = details.description && details.description.en ? details.description.en.trim() : '';
     if (en) return en;
     return 'Описание недоступно.';
+}
+
+// --- Смарт-контракт ---
+const NETWORK_NAMES = {
+    ethereum: 'Ethereum', 'binance-smart-chain': 'BNB Chain', solana: 'Solana',
+    'polygon-pos': 'Polygon', base: 'Base', 'arbitrum-one': 'Arbitrum',
+    optimism: 'Optimism', avalanche: 'Avalanche', tron: 'Tron', fantom: 'Fantom',
+    cardano: 'Cardano', ton: 'TON', 'toncoin': 'TON', 'aptos': 'Aptos',
+    sui: 'Sui', 'harmony-shard-0': 'Harmony', 'moonriver': 'Moonriver',
+    'xdai': 'Gnosis', 'bsc': 'BNB Chain', 'eth': 'Ethereum'
+};
+const EXPLORERS = {
+    ethereum: { name: 'Etherscan', base: 'https://etherscan.io/token/' },
+    'binance-smart-chain': { name: 'BscScan', base: 'https://bscscan.com/token/' },
+    bsc: { name: 'BscScan', base: 'https://bscscan.com/token/' },
+    solana: { name: 'Solscan', base: 'https://solscan.io/token/' },
+    'polygon-pos': { name: 'Polygonscan', base: 'https://polygonscan.com/token/' },
+    base: { name: 'BaseScan', base: 'https://basescan.org/token/' },
+    'arbitrum-one': { name: 'Arbiscan', base: 'https://arbiscan.io/token/' },
+    optimism: { name: 'Optimistic Etherscan', base: 'https://optimistic.etherscan.io/token/' },
+    avalanche: { name: 'Snowtrace', base: 'https://snowtrace.io/token/' },
+    tron: { name: 'Tronscan', base: 'https://tronscan.org/#/token2.0/' },
+    fantom: { name: 'FTMScan', base: 'https://ftmscan.com/token/' },
+    cardano: { name: 'Cexplorer', base: 'https://cexplorer.io/asset/' },
+    ton: { name: 'Tonviewer', base: 'https://tonviewer.com/' },
+    toncoin: { name: 'Tonviewer', base: 'https://tonviewer.com/' },
+    aptos: { name: 'Aptos Explorer', base: 'https://explorer.aptoslabs.com/account/' },
+    sui: { name: 'SuiScan', base: 'https://suiscan.xyz/mainnet/coin/' },
+    xdai: { name: 'Gnosisscan', base: 'https://gnosisscan.io/token/' }
+};
+function getContractInfo(details) {
+    const platforms = details.platforms || {};
+    let net = null, addr = null;
+    for (const key of Object.keys(platforms)) {
+        const val = platforms[key];
+        if (val && typeof val === 'string' && val.trim()) { net = key; addr = val.trim(); break; }
+    }
+    if (!net) return null;
+    const exp = EXPLORERS[net];
+    return {
+        network: NETWORK_NAMES[net] || net,
+        address: addr,
+        explorerName: exp ? exp.name : 'Explorer',
+        explorerUrl: exp ? exp.base + addr : null
+    };
 }
 
 async function fetchWithRetry(url, retries = 3, delay = 2000) {
@@ -233,7 +275,6 @@ function displayLeaders() {
     const valid = currentData.filter(c => c.price_change_percentage_24h !== null);
     const gainers = [...valid].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h).slice(0, 3);
     const losers = [...valid].sort((a, b) => a.price_change_percentage_24h - b.price_change_percentage_24h).slice(0, 3);
-
     const render = (arr, cls, sign) => arr.map(c => {
         const letter = (c.symbol || '?').toUpperCase()[0];
         const bg = colorForSymbol(c.symbol);
@@ -245,7 +286,6 @@ function displayLeaders() {
             <span class="leader-change ${cls}">${sign}${c.price_change_percentage_24h.toFixed(2)}%</span>
         </div>`;
     }).join('');
-
     document.getElementById('topGainers').innerHTML = render(gainers, 'positive', '+');
     document.getElementById('topLosers').innerHTML = render(losers, 'negative', '');
 }
@@ -275,7 +315,23 @@ async function openCoinPage(id) {
 
 function renderCoinPage(details, chart, descText) {
     const md = details.market_data;
-    const prices = chart.prices.map(p => p[1]);
+    const contract = getContractInfo(details);
+    const twitter = details.links && details.links.twitter_screen_name;
+
+    const contractHtml = contract ? `
+        <div class="contract-info">
+            <div class="contract-label">Смарт-контракт · <b>${contract.network}</b></div>
+            <div class="contract-row">
+                <code class="contract-addr">${contract.address}</code>
+                <button class="copy-btn" onclick="copyContract('${contract.address}', this)">📋 Копировать</button>
+                ${contract.explorerUrl ? `<a class="contract-explorer" href="${contract.explorerUrl}" target="_blank" rel="noopener">🔗 ${contract.explorerName}</a>` : ''}
+            </div>
+        </div>` : `
+        <div class="contract-info">
+            <div class="contract-label">Смарт-контракт</div>
+            <div class="contract-none">Нативный токен — не имеет адреса контракта</div>
+        </div>`;
+
     document.getElementById('coinContent').innerHTML = `
         <div class="coin-header">
             <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer"
@@ -285,6 +341,7 @@ function renderCoinPage(details, chart, descText) {
                 <p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #${details.market_cap_rank}</p>
             </div>
         </div>
+        ${contractHtml}
         <div class="coin-stats">
             <div class="stat-card"><div class="stat-label">Цена</div><div class="stat-value">${formatPrice(md.current_price[currentCurrency])}</div></div>
             <div class="stat-card"><div class="stat-label">24ч изменение</div><div class="stat-value ${md.price_change_percentage_24h >= 0 ? 'positive' : 'negative'}">${formatChange(md.price_change_percentage_24h)}</div></div>
@@ -302,37 +359,110 @@ function renderCoinPage(details, chart, descText) {
             <p>${descText}</p>
             <div class="coin-links">
                 ${details.links.homepage[0] ? `<a href="${details.links.homepage[0]}" target="_blank" rel="noopener">🌐 Официальный сайт</a>` : ''}
-                ${details.links.blockchain_site[0] ? `<a href="${details.links.blockchain_site[0]}" target="_blank" rel="noopener">🔗 Explorer</a>` : ''}
-                ${details.links.subreddit_url ? `<a href="${details.links.subreddit_url}" target="_blank" rel="noopener">💬 Reddit</a>` : ''}
+                ${contract && contract.explorerUrl ? `<a href="${contract.explorerUrl}" target="_blank" rel="noopener">🔗 Explorer</a>` : ''}
+                ${twitter ? `<a href="https://x.com/${twitter}" target="_blank" rel="noopener">🐦 X.com</a>` : ''}
             </div>
         </div>`;
-    drawChart(prices);
+    drawChart(chart.prices);
     setupChartInteraction(document.getElementById('coinChart'), chart.prices);
 }
 
-function drawChart(prices) {
-    const canvas = document.getElementById('coinChart');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+function copyContract(addr, btn) {
+    navigator.clipboard.writeText(addr).then(() => {
+        const old = btn.textContent;
+        btn.textContent = '✓ Скопировано';
+        setTimeout(() => { btn.textContent = old; }, 1500);
+    }).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = addr; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); btn.textContent = '✓ Скопировано'; setTimeout(() => btn.textContent = '📋 Копировать', 1500); } catch (e) {}
+        document.body.removeChild(ta);
+    });
+}
+
+// ============================================================
+// ГРАФИК: layout + временная шкала
+// ============================================================
+function chartLayout(canvas) {
     const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = 280;
-    const width = canvas.width, height = canvas.height, padding = 20;
+    const W = rect.width, H = 300;
+    const padL = 64, padR = 16, padT = 16, padB = 34;
+    return { W, H, padL, padR, padT, padB, plotW: W - padL - padR, plotH: H - padT - padB };
+}
+function axisPrice(v) {
+    if (v >= 1000) return '$' + (v / 1000).toFixed(1) + 'k';
+    if (v >= 1) return '$' + v.toFixed(2);
+    if (v >= 0.01) return '$' + v.toFixed(4);
+    return '$' + v.toPrecision(3);
+}
+function getVar(name) {
+    return getComputedStyle(document.body).getPropertyValue(name).trim();
+}
+
+function drawChart(points) {
+    const canvas = document.getElementById('coinChart');
+    if (!canvas || !points || !points.length) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const { W, H, padL, padR, padT, padB, plotW, plotH } = chartLayout(canvas);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
+
+    const prices = points.map(p => p[1]);
+    const times = points.map(p => p[0]);
     const min = Math.min(...prices), max = Math.max(...prices);
     const range = max - min || 1;
-    const step = (width - padding * 2) / (prices.length - 1);
+    const n = points.length;
+    const xFor = i => padL + (i / (n - 1)) * plotW;
+    const yFor = v => padT + (1 - (v - min) / range) * plotH;
+
+    const gridColor = 'rgba(148,163,184,0.12)';
+    const labelColor = getVar('--text-secondary') || '#94a3b8';
+    ctx.font = '11px -apple-system, Segoe UI, Roboto, sans-serif';
+
+    // Горизонтальная сетка + подписи цен
+    const gridLines = 4;
+    for (let g = 0; g <= gridLines; g++) {
+        const val = min + range * (g / gridLines);
+        const y = yFor(val);
+        ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillStyle = labelColor; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(axisPrice(val), padL - 8, y);
+    }
+
+    // Вертикальная временная шкала
+    const ticks = 6;
+    for (let t = 0; t <= ticks; t++) {
+        const idx = Math.round((t / ticks) * (n - 1));
+        const x = xFor(idx);
+        ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+        const d = new Date(times[idx]);
+        const label = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+        ctx.fillStyle = labelColor; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(label, x, padT + plotH + 8);
+    }
+
     const isUp = prices[prices.length - 1] >= prices[0];
-    const color = isUp ? '#10b981' : '#ef4444';
-    ctx.clearRect(0, 0, width, height);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.lineJoin = 'round';
+    const color = isUp ? getVar('--positive') || '#10b981' : getVar('--negative') || '#ef4444';
+
+    // Заливка под линией
+    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    grad.addColorStop(0, isUp ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.beginPath();
-    prices.forEach((price, i) => {
-        const x = padding + i * step;
-        const y = height - padding - ((price - min) / range) * (height - padding * 2);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
+    ctx.moveTo(xFor(0), padT + plotH);
+    prices.forEach((p, i) => ctx.lineTo(xFor(i), yFor(p)));
+    ctx.lineTo(xFor(n - 1), padT + plotH);
+    ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+
+    // Линия цены
+    ctx.beginPath();
+    prices.forEach((p, i) => { const x = xFor(i), y = yFor(p); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.stroke();
 }
 
@@ -346,19 +476,19 @@ function setupChartInteraction(canvas, points) {
 
     const prices = points.map(p => p[1]);
     const ts = points.map(p => p[0]);
-    const rect = canvas.getBoundingClientRect();
-    const width = rect.width, height = rect.height, padding = 20;
+    const { padL, padT, plotW, plotH } = chartLayout(canvas);
     const min = Math.min(...prices), max = Math.max(...prices);
     const range = max - min || 1;
-    const step = (width - padding * 2) / (prices.length - 1);
+    const n = prices.length;
+    const step = plotW / (n - 1);
 
     canvas.addEventListener('mousemove', (e) => {
         const r = canvas.getBoundingClientRect();
         const x = e.clientX - r.left;
-        let idx = Math.round((x - padding) / step);
-        idx = Math.max(0, Math.min(prices.length - 1, idx));
-        const cx = padding + idx * step;
-        const cy = height - padding - ((prices[idx] - min) / range) * (height - padding * 2);
+        let idx = Math.round((x - padL) / step);
+        idx = Math.max(0, Math.min(n - 1, idx));
+        const cx = padL + idx * step;
+        const cy = padT + (1 - (prices[idx] - min) / range) * plotH;
         crosshair.style.left = (cx + canvas.offsetLeft) + 'px';
         crosshair.style.opacity = '1';
         const dateStr = new Date(ts[idx]).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -371,10 +501,7 @@ function setupChartInteraction(canvas, points) {
         tooltip.style.left = ttLeft + 'px';
         tooltip.style.top = ttTop + 'px';
     });
-    canvas.addEventListener('mouseleave', () => {
-        crosshair.style.opacity = '0';
-        tooltip.style.opacity = '0';
-    });
+    canvas.addEventListener('mouseleave', () => { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
 }
 
 function closeCoinPage() {
@@ -412,6 +539,11 @@ document.getElementById('watchlistToggle').addEventListener('click', () => {
 document.getElementById('themeToggle').addEventListener('click', () => {
     document.body.classList.toggle('light-theme');
     document.getElementById('themeToggle').textContent = document.body.classList.contains('light-theme') ? '☀️' : '🌙';
+    // перерисовать открытый график под новую тему
+    const cv = document.getElementById('coinChart');
+    if (cv && cv.style.display !== 'none' && window._lastChartPoints) {
+        drawChart(window._lastChartPoints);
+    }
 });
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 
@@ -419,13 +551,13 @@ fetchCryptoData();
 setInterval(fetchCryptoData, 90000);
 
 // ============================================================
-// НОВОСТИ: только русские (ForkLog + Bits.media)
+// НОВОСТИ: только русские (ForkLog + Bits.media), кликабельные
 // ============================================================
 const RSS_SOURCES = {
     forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' },
     bits: { name: 'Bits.media', url: 'https://bits.media/feed/' }
 };
-const RSS_CACHE_KEY = 'coinradar_news_cache';
+const RSS_CACHE_KEY = 'coinradar_news_cache_v2'; // новый ключ = сброс старого кэша с CoinDesk
 const RSS_CACHE_TTL = 15 * 60 * 1000;
 let newsLoaded = false;
 let allNewsItems = [];
@@ -434,16 +566,18 @@ let currentNewsSource = 'all';
 async function loadNews() {
     const container = document.getElementById('newsList');
     const cached = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || 'null');
-    
-    if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL)) {
-        allNewsItems = cached.items;
+
+    if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL) && Array.isArray(cached.items)) {
+        // фильтруем от мусора из старых кэшей (CoinDesk и т.п.)
+        allNewsItems = cached.items.filter(n => RSS_SOURCES[n.source]);
+        allNewsItems.forEach((n, i) => n.uid = i);
         renderNews();
         newsLoaded = true;
         return;
     }
 
     container.innerHTML = '<div class="loading">Загрузка новостей...</div>';
-    
+
     const results = await Promise.allSettled(
         Object.entries(RSS_SOURCES).map(([key, src]) =>
             fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}&count=15`)
@@ -451,7 +585,6 @@ async function loadNews() {
                 .then(data => {
                     if (data.status !== 'ok') throw new Error('RSS error');
                     return data.items.map(item => ({
-                        id: key + '_' + btoa(item.link).slice(0, 12),
                         source: key,
                         sourceName: src.name,
                         title: item.title,
@@ -465,49 +598,43 @@ async function loadNews() {
 
     allNewsItems = [];
     results.forEach(r => {
-        if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-            allNewsItems.push(...r.value);
-        }
+        if (r.status === 'fulfilled' && Array.isArray(r.value)) allNewsItems.push(...r.value);
     });
-
     allNewsItems.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+    allNewsItems.forEach((n, i) => n.uid = i);
 
     localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
     renderNews();
     newsLoaded = true;
 }
 
+function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html || '';
+    return (tmp.textContent || tmp.innerText || '').trim();
+}
+
 function renderNews() {
     const container = document.getElementById('newsList');
-    const filtered = currentNewsSource === 'all' 
-        ? allNewsItems 
-        : allNewsItems.filter(n => n.source === currentNewsSource);
-
+    const filtered = currentNewsSource === 'all' ? allNewsItems : allNewsItems.filter(n => n.source === currentNewsSource);
     if (filtered.length === 0) {
         container.innerHTML = '<div class="loading">Новостей пока нет</div>';
         return;
     }
-
     container.innerHTML = filtered.map(n => {
         const date = new Date(n.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         const excerpt = stripHtml(n.content).slice(0, 150);
         return `
-        <div class="news-card" onclick="openArticle('${n.id}')">
+        <div class="news-card" onclick="openArticle(${n.uid})">
             <span class="news-source">${n.sourceName}</span>
             <div class="news-title">${n.title}</div>
-            <div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '...' : ''}</div>
+            <div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '…' : ''}</div>
             <div class="news-meta">
                 <span class="news-date">${date}</span>
                 <span class="news-read-more">Читать →</span>
             </div>
         </div>`;
     }).join('');
-}
-
-function stripHtml(html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    return tmp.textContent || tmp.innerText || '';
 }
 
 document.querySelectorAll('.source-btn').forEach(btn => {
@@ -519,19 +646,14 @@ document.querySelectorAll('.source-btn').forEach(btn => {
     });
 });
 
-function openArticle(id) {
-    const article = allNewsItems.find(n => n.id === id);
+function openArticle(uid) {
+    const article = allNewsItems.find(n => n.uid === uid);
     if (!article) return;
-
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById('view-article').classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-
     const container = document.getElementById('articleContent');
-    const date = new Date(article.pubDate).toLocaleDateString('ru-RU', { 
-        day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' 
-    });
-
+    const date = new Date(article.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     container.innerHTML = `
         <h1>${article.title}</h1>
         <div class="post-meta-bar">
@@ -539,10 +661,7 @@ function openArticle(id) {
             <span>${date}</span>
         </div>
         <div class="post-content">${article.content}</div>
-        <a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">
-            Источник: ${article.sourceName} →
-        </a>
-    `;
+        <a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">Источник: ${article.sourceName} →</a>`;
 }
 
 document.getElementById('backToNews').addEventListener('click', () => switchView('news'));
