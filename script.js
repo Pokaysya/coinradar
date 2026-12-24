@@ -49,14 +49,14 @@ function hideGlobalTooltip() {
     globalTooltip.style.display = 'none';
 }
 
-// --- Описание: вариант А. Русский только если реально есть у CoinGecko, иначе EN. ---
+// Описание: если есть русский — показываем, иначе английский. Без плашек.
 function getDescription(details) {
     if (details.description && details.description.ru && details.description.ru.trim()) {
-        return { text: details.description.ru.trim(), source: 'ru' };
+        return details.description.ru.trim();
     }
     const en = details.description && details.description.en ? details.description.en.trim() : '';
-    if (en) return { text: en, source: 'en' };
-    return { text: 'Описание недоступно.', source: 'none' };
+    if (en) return en;
+    return 'Описание недоступно.';
 }
 
 async function fetchWithRetry(url, retries = 3, delay = 2000) {
@@ -210,7 +210,6 @@ function attachSparklineTooltips() {
     });
 }
 
-// Лидеры с fallback на кружок при ошибке загрузки картинки
 function displayLeaders() {
     const valid = currentData.filter(c => c.price_change_percentage_24h !== null);
     const gainers = [...valid].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h).slice(0, 3);
@@ -248,18 +247,16 @@ async function openCoinPage(id) {
             fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}?localization=true&tickers=false&market_data=true&community_data=false&developer_data=false`),
             fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=7`)
         ]);
-        const descInfo = getDescription(details);
-        renderCoinPage(details, chart, descInfo);
+        const descText = getDescription(details);
+        renderCoinPage(details, chart, descText);
     } catch (error) {
         document.getElementById('coinContent').innerHTML = '<div class="loading">⚠️ Ошибка загрузки</div>';
     }
 }
 
-function renderCoinPage(details, chart, descInfo) {
+function renderCoinPage(details, chart, descText) {
     const md = details.market_data;
     const prices = chart.prices.map(p => p[1]);
-    let badgeHtml = '';
-    if (descInfo.source === 'en') badgeHtml = `<span class="desc-badge">⚠️ Русский перевод недоступен — оригинал (EN)</span>`;
     document.getElementById('coinContent').innerHTML = `
         <div class="coin-header">
             <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer"
@@ -282,8 +279,8 @@ function renderCoinPage(details, chart, descInfo) {
             <canvas id="coinChart"></canvas>
         </div>
         <div class="coin-description">
-            <h3>Описание ${badgeHtml}</h3>
-            <p>${descInfo.text}</p>
+            <h3>Описание</h3>
+            <p>${descText}</p>
             <div class="coin-links">
                 ${details.links.homepage[0] ? `<a href="${details.links.homepage[0]}" target="_blank" rel="noopener">🌐 Официальный сайт</a>` : ''}
                 ${details.links.blockchain_site[0] ? `<a href="${details.links.blockchain_site[0]}" target="_blank" rel="noopener">🔗 Explorer</a>` : ''}
@@ -374,7 +371,6 @@ document.querySelectorAll('#cryptoTable th').forEach((th, i) => {
     });
 });
 
-// Поиск + крестик
 const searchInput = document.getElementById('searchInput');
 const clearBtn = document.getElementById('clearSearch');
 searchInput.addEventListener('input', () => {
