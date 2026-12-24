@@ -38,7 +38,6 @@ function colorForSymbol(symbol) {
     return colors[(symbol || '').toLowerCase()] || '#3b82f6';
 }
 
-// --- Глобальный тултип (для sparkline) ---
 function showGlobalTooltip(x, y, html) {
     globalTooltip.innerHTML = html;
     globalTooltip.style.display = 'block';
@@ -49,7 +48,6 @@ function hideGlobalTooltip() {
     globalTooltip.style.display = 'none';
 }
 
-// --- Перевод описания ---
 function splitIntoChunks(text, maxLen) {
     if (text.length <= maxLen) return [text];
     const words = text.split(' ');
@@ -93,7 +91,6 @@ async function getRussianDescription(details) {
     }
 }
 
-// --- Загрузка с ретраями ---
 async function fetchWithRetry(url, retries = 3, delay = 2000) {
     for (let i = 0; i < retries; i++) {
         try {
@@ -180,9 +177,10 @@ function displayCryptoData() {
         `;
         if (crypto.image) {
             const img = new Image();
+            img.referrerPolicy = 'no-referrer'; // ← ФИКС: обходим блокировку CDN по referer
             img.onload = () => {
                 const icon = document.getElementById(`icon-${crypto.id}`);
-                if (icon) icon.outerHTML = `<img class="crypto-img" src="${crypto.image}" alt="${crypto.name}">`;
+                if (icon) icon.outerHTML = `<img class="crypto-img" src="${crypto.image}" alt="${crypto.name}" referrerpolicy="no-referrer">`;
             };
             img.src = crypto.image;
         }
@@ -225,7 +223,6 @@ function makeSparkline(prices) {
         <path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
 }
 
-// --- Интерактив sparkline ---
 function attachSparklineTooltips() {
     document.querySelectorAll('.sparkline').forEach(svg => {
         if (svg._bound) return;
@@ -291,7 +288,7 @@ function renderCoinPage(details, chart, descInfo) {
     else if (descInfo.source === 'none') badgeHtml = `<span class="desc-badge warn">⚠️ Перевод недоступен — оригинал (EN)</span>`;
     document.getElementById('coinContent').innerHTML = `
         <div class="coin-header">
-            <img src="${details.image.large}" alt="${details.name}">
+            <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer">
             <div>
                 <h2>${details.name} <span class="symbol">${details.symbol.toUpperCase()}</span></h2>
                 <p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #${details.market_cap_rank}</p>
@@ -313,9 +310,9 @@ function renderCoinPage(details, chart, descInfo) {
             <h3>Описание ${badgeHtml}</h3>
             <p>${descInfo.text}</p>
             <div class="coin-links">
-                ${details.links.homepage[0] ? `<a href="${details.links.homepage[0]}" target="_blank">🌐 Официальный сайт</a>` : ''}
-                ${details.links.blockchain_site[0] ? `<a href="${details.links.blockchain_site[0]}" target="_blank">🔗 Explorer</a>` : ''}
-                ${details.links.subreddit_url ? `<a href="${details.links.subreddit_url}" target="_blank">💬 Reddit</a>` : ''}
+                ${details.links.homepage[0] ? `<a href="${details.links.homepage[0]}" target="_blank" rel="noopener">🌐 Официальный сайт</a>` : ''}
+                ${details.links.blockchain_site[0] ? `<a href="${details.links.blockchain_site[0]}" target="_blank" rel="noopener">🔗 Explorer</a>` : ''}
+                ${details.links.subreddit_url ? `<a href="${details.links.subreddit_url}" target="_blank" rel="noopener">💬 Reddit</a>` : ''}
             </div>
         </div>`;
     drawChart(prices);
@@ -348,7 +345,6 @@ function drawChart(prices) {
     ctx.stroke();
 }
 
-// --- Интерактив большого графика ---
 function setupChartInteraction(canvas, points) {
     if (!canvas || !points || !points.length) return;
     const container = canvas.parentElement;
