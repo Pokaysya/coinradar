@@ -10,6 +10,16 @@ let retryCount = 0;
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
 
+// Прокси картинок: обходим блокировку хотлинка CoinGecko-CDN на GitHub Pages
+function proxyImg(url) {
+    if (!url) return url;
+    if (url.includes('coingecko.com')) {
+        const clean = url.replace(/^https?:\/\//, '');
+        return 'https://images.weserv.nl/?url=' + encodeURIComponent(clean);
+    }
+    return url;
+}
+
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -48,47 +58,14 @@ function hideGlobalTooltip() {
     globalTooltip.style.display = 'none';
 }
 
-function splitIntoChunks(text, maxLen) {
-    if (text.length <= maxLen) return [text];
-    const words = text.split(' ');
-    const chunks = [];
-    let current = '';
-    for (const w of words) {
-        if ((current + ' ' + w).trim().length > maxLen) {
-            chunks.push(current.trim());
-            current = w;
-        } else {
-            current = (current ? current + ' ' : '') + w;
-        }
-    }
-    if (current.trim()) chunks.push(current.trim());
-    return chunks;
-}
-function translateText(text) {
-    const chunks = splitIntoChunks(text, 450);
-    return Promise.all(chunks.map(chunk =>
-        fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=en|ru`)
-            .then(r => r.json())
-            .then(d => (d.responseData && d.responseData.translatedText) ? d.responseData.translatedText : chunk)
-            .catch(() => chunk)
-    )).then(parts => parts.join(' '));
-}
-function withTimeout(promise, ms) {
-    return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-}
-async function getRussianDescription(details) {
+// --- Описание: вариант А. Русский только если реально есть у CoinGecko, иначе EN. Без машинного перевода. ---
+function getDescription(details) {
     if (details.description && details.description.ru && details.description.ru.trim()) {
-        return { text: details.description.ru.trim(), source: 'coingecko' };
+        return { text: details.description.ru.trim(), source: 'ru' };
     }
     const en = details.description && details.description.en ? details.description.en.trim() : '';
-    if (!en) return { text: 'Описание недоступно.', source: 'none' };
-    const toTranslate = en.length > 2000 ? en.slice(0, 2000).replace(/\s+\S*$/, '') + '…' : en;
-    try {
-        const translated = await withTimeout(translateText(toTranslate), 10000);
-        return { text: translated, source: 'auto' };
-    } catch (e) {
-        return { text: en, source: 'none' };
-    }
+    if (en) return { text: en, source: 'en' };
+    return { text: 'Описание недоступно.', source: 'none' };
 }
 
 async function fetchWithRetry(url, retries = 3, delay = 2000) {
@@ -177,12 +154,12 @@ function displayCryptoData() {
         `;
         if (crypto.image) {
             const img = new Image();
-            img.referrerPolicy = 'no-referrer'; // ← ФИКС: обходим блокировку CDN по referer
+            img.referrerPolicy = 'no-referrer';
             img.onload = () => {
                 const icon = document.getElementById(`icon-${crypto.id}`);
-                if (icon) icon.outerHTML = `<img class="crypto-img" src="${crypto.image}" alt="${crypto.name}" referrerpolicy="no-referrer">`;
+                if (icon) icon.outerHTML = `<img class="crypto-img" src="${proxyImg(crypto.image)}" alt="${crypto.name}" referrerpolicy="no-referrer">`;
             };
-            img.src = crypto.image;
+            img.src = proxyImg(crypto.image);
         }
         row.insertCell().textContent = formatPrice(crypto.current_price);
         const c24 = crypto.price_change_percentage_24h;
@@ -241,20 +218,21 @@ function attachSparklineTooltips() {
     });
 }
 
+// Лидеры с картинками
 function displayLeaders() {
     const valid = currentData.filter(c => c.price_change_percentage_24h !== null);
     const gainers = [...valid].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h).slice(0, 3);
     const losers = [...valid].sort((a, b) => a.price_change_percentage_24h - b.price_change_percentage_24h).slice(0, 3);
-    document.getElementById('topGainers').innerHTML = gainers.map(c => `
+
+    const render = (arr, cls, sign) => arr.map(c => `
         <div class="leader-item" onclick="openCoinPage('${c.id}')">
+            <img class="leader-icon" src="${proxyImg(c.image)}" alt="${c.name}" referrerpolicy="no-referrer">
             <span class="leader-name">${c.name} (${c.symbol.toUpperCase()})</span>
-            <span class="leader-change positive">+${c.price_change_percentage_24h.toFixed(2)}%</span>
+            <span class="leader-change ${cls}">${sign}${c.price_change_percentage_24h.toFixed(2)}%</span>
         </div>`).join('');
-    document.getElementById('topLosers').innerHTML = losers.map(c => `
-        <div class="leader-item" onclick="openCoinPage('${c.id}')">
-            <span class="leader-name">${c.name} (${c.symbol.toUpperCase()})</span>
-            <span class="leader-change negative">${c.price_change_percentage_24h.toFixed(2)}%</span>
-        </div>`).join('');
+
+    document.getElementById('topGainers').innerHTML = render(gainers, 'positive', '+');
+    document.getElementById('topLosers').innerHTML = render(losers, 'negative', '');
 }
 
 function toggleWatchlist(id) {
@@ -273,7 +251,7 @@ async function openCoinPage(id) {
             fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}?localization=true&tickers=false&market_data=true&community_data=false&developer_data=false`),
             fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=7`)
         ]);
-        const descInfo = await getRussianDescription(details);
+        const descInfo = getDescription(details);
         renderCoinPage(details, chart, descInfo);
     } catch (error) {
         document.getElementById('coinContent').innerHTML = '<div class="loading">⚠️ Ошибка загрузки</div>';
@@ -284,11 +262,10 @@ function renderCoinPage(details, chart, descInfo) {
     const md = details.market_data;
     const prices = chart.prices.map(p => p[1]);
     let badgeHtml = '';
-    if (descInfo.source === 'auto') badgeHtml = `<span class="desc-badge">🤖 Автоматический перевод с английского</span>`;
-    else if (descInfo.source === 'none') badgeHtml = `<span class="desc-badge warn">⚠️ Перевод недоступен — оригинал (EN)</span>`;
+    if (descInfo.source === 'en') badgeHtml = `<span class="desc-badge">⚠️ Русский перевод недоступен — оригинал (EN)</span>`;
     document.getElementById('coinContent').innerHTML = `
         <div class="coin-header">
-            <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer">
+            <img src="${proxyImg(details.image.large)}" alt="${details.name}" referrerpolicy="no-referrer">
             <div>
                 <h2>${details.name} <span class="symbol">${details.symbol.toUpperCase()}</span></h2>
                 <p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #${details.market_cap_rank}</p>
@@ -368,14 +345,11 @@ function setupChartInteraction(canvas, points) {
         idx = Math.max(0, Math.min(prices.length - 1, idx));
         const cx = padding + idx * step;
         const cy = height - padding - ((prices[idx] - min) / range) * (height - padding * 2);
-
         crosshair.style.left = (cx + canvas.offsetLeft) + 'px';
         crosshair.style.opacity = '1';
-
         const dateStr = new Date(ts[idx]).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         tooltip.innerHTML = `<div class="tt-price">${formatPrice(prices[idx])}</div><div class="tt-date">${dateStr}</div>`;
         tooltip.style.opacity = '1';
-
         let ttLeft = cx + canvas.offsetLeft + 12;
         if (ttLeft + tooltip.offsetWidth > container.clientWidth) ttLeft = cx + canvas.offsetLeft - tooltip.offsetWidth - 12;
         let ttTop = cy + canvas.offsetTop - tooltip.offsetHeight - 12;
@@ -401,7 +375,21 @@ document.querySelectorAll('#cryptoTable th').forEach((th, i) => {
         displayCryptoData();
     });
 });
-document.getElementById('searchInput').addEventListener('input', () => displayCryptoData());
+
+// Поиск + крестик
+const searchInput = document.getElementById('searchInput');
+const clearBtn = document.getElementById('clearSearch');
+searchInput.addEventListener('input', () => {
+    clearBtn.style.display = searchInput.value ? 'flex' : 'none';
+    displayCryptoData();
+});
+clearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    clearBtn.style.display = 'none';
+    displayCryptoData();
+    searchInput.focus();
+});
+
 document.getElementById('currencySelect').addEventListener('change', (e) => { currentCurrency = e.target.value; fetchCryptoData(); });
 document.getElementById('watchlistToggle').addEventListener('click', () => {
     showWatchlistOnly = !showWatchlistOnly;

@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoinRadar — Мониторинг криптовалют</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0e1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0e1a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -48,7 +50,10 @@
         </div>
 
         <div class="search-box">
-            <input type="text" id="searchInput" placeholder="🔍 Найти монету (например, Bitcoin или BTC)...">
+            <div class="search-input-wrap">
+                <input type="text" id="searchInput" placeholder="🔍 Найти монету (например, Bitcoin или BTC)...">
+                <button id="clearSearch" class="clear-search-btn" aria-label="Очистить" style="display:none;">✕</button>
+            </div>
             <button id="watchlistToggle" class="watchlist-btn">⭐ Избранное</button>
         </div>
 
