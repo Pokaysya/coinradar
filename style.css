@@ -37,10 +37,17 @@ body {
 
 .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 
-header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 16px 0; }
-.header-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 20px 0; }
+.header-inner { 
+    display: grid; 
+    grid-template-columns: 1fr auto 1fr; 
+    align-items: center; 
+    max-width: 1280px; 
+    margin: 0 auto; 
+    padding: 0 24px;
+}
 .header-left { justify-self: start; }
-.header-right { justify-self: end; align-self: end; }
+.header-right { justify-self: end; }
 .brand { justify-self: center; display: flex; align-items: center; gap: 14px; text-decoration: none; }
 .brand:hover h1 { opacity: 0.8; }
 .radar-logo { width: 64px; height: 64px; color: var(--accent); }
@@ -50,16 +57,16 @@ header { background: var(--bg-secondary); border-bottom: 1px solid var(--border)
 @keyframes sweep { to { transform: rotate(360deg); } }
 @keyframes dotPulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
-.subtitle { text-align: center; color: var(--text-secondary); font-size: 0.95em; margin-top: 6px; }
+.subtitle { text-align: center; color: var(--text-secondary); font-size: 0.95em; margin-top: 8px; }
 
-/* Правый блок в одну линию, опущен вниз */
-.fx-row {
+/* Контролы в правой части — в одну линию, опущены ниже */
+.header-controls {
     display: flex;
     gap: 8px;
     align-items: center;
-    margin-top: 20px;
+    margin-top: 16px;
 }
-.fx-row .fx-card {
+.header-controls .fx-card {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -71,10 +78,9 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     border-radius: 6px;
     min-width: 70px;
 }
-.fx-row .fx-pair { font-size: 0.7em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
-.fx-row .fx-value { font-size: 1em; font-weight: 600; color: var(--text-primary); }
+.header-controls .fx-pair { font-size: 0.7em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+.header-controls .fx-value { font-size: 1em; font-weight: 600; color: var(--text-primary); }
 
-/* Кастомная стрелка селектора */
 #currencySelect {
     appearance: none;
     -webkit-appearance: none;
@@ -82,7 +88,7 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     background-repeat: no-repeat;
     background-position: right 8px center;
     background-size: 12px;
-    padding: 8px 24px 8px 12px;
+    padding: 8px 28px 8px 12px;
     background-color: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -93,33 +99,42 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
 }
 #currencySelect:hover { border-color: var(--accent); }
 
-/* Навигация — прижата к логотипу */
-.main-nav { display: flex; justify-content: center; gap: 8px; margin-top: 4px; padding: 0 24px; }
+.theme-btn {
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1.1em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.theme-btn:hover { border-color: var(--accent); }
+
+.main-nav { display: flex; justify-content: center; gap: 8px; margin-top: 12px; padding: 0 24px; }
 .nav-btn {
-    padding: 7px 24px; background: transparent; border: 1px solid var(--border);
+    padding: 8px 24px; background: transparent; border: 1px solid var(--border);
     border-radius: 6px; color: var(--text-secondary); cursor: pointer; font-size: 0.95em;
     font-weight: 500; transition: all 0.2s ease;
 }
 .nav-btn:hover { color: var(--text-primary); border-color: var(--accent); }
 .nav-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-main { padding: 20px 0; }
+main { padding: 24px 0; }
 
 .view { display: none; }
 .view.active { display: block; }
 
-.section-header { margin-bottom: 16px; }
-.section-header h2 { font-size: 1.5em; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+.section-header { margin-bottom: 20px; }
+.section-header h2 { font-size: 1.5em; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
 .section-desc { color: var(--text-secondary); font-size: 0.9em; }
 
-/* Лидеры */
-.leaders-section { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; margin-bottom: 14px; }
-.leaders-block { background: var(--bg-card); padding: 14px; border-radius: 8px; border: 1px solid var(--border); }
-.leaders-block h3 { color: var(--text-primary); margin-bottom: 10px; font-size: 0.95em; font-weight: 600; }
-.leaders-list { display: flex; flex-direction: column; gap: 7px; }
+.leaders-section { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.leaders-block { background: var(--bg-card); padding: 16px; border-radius: 8px; border: 1px solid var(--border); }
+.leaders-block h3 { color: var(--text-primary); margin-bottom: 12px; font-size: 0.95em; font-weight: 600; }
+.leaders-list { display: flex; flex-direction: column; gap: 8px; }
 .leader-item {
     display: flex; align-items: center; gap: 10px;
-    padding: 8px 12px; background: var(--bg-secondary); border-radius: 6px;
+    padding: 10px 12px; background: var(--bg-secondary); border-radius: 6px;
     cursor: pointer; transition: background 0.2s ease; font-size: 0.9em;
 }
 .leader-item:hover { background: var(--border); }
@@ -132,8 +147,7 @@ main { padding: 20px 0; }
 .leader-name { font-weight: 500; flex: 1; }
 .leader-change { font-weight: 600; font-size: 0.95em; }
 
-/* Поиск */
-.search-box { display: flex; gap: 12px; margin-bottom: 14px; }
+.search-box { display: flex; gap: 12px; margin-bottom: 20px; }
 .search-input-wrap { position: relative; flex: 1; }
 #searchInput {
     width: 100%; padding: 12px 44px 12px 16px; font-size: 0.95em;
@@ -157,7 +171,6 @@ main { padding: 20px 0; }
 }
 .watchlist-btn:hover, .watchlist-btn.active { border-color: var(--accent); background: var(--accent); color: white; }
 
-/* Таблица */
 .table-container { background: var(--bg-card); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { background: var(--bg-secondary); }
@@ -208,7 +221,6 @@ tbody tr:hover { background: var(--border); }
     transform: translate(-50%, -130%);
 }
 
-/* Toast */
 .toast {
     position: fixed; bottom: 32px; left: 50%;
     transform: translateX(-50%) translateY(20px);
@@ -221,32 +233,30 @@ tbody tr:hover { background: var(--border); }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* Страница монеты */
 .coin-details { background: var(--bg-card); padding: 24px; border-radius: 8px; border: 1px solid var(--border); }
-.back-btn { padding: 10px 20px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); cursor: pointer; font-size: 0.95em; margin-bottom: 18px; transition: all 0.2s ease; }
+.back-btn { padding: 10px 20px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); cursor: pointer; font-size: 0.95em; margin-bottom: 20px; transition: all 0.2s ease; }
 .back-btn:hover { border-color: var(--accent); color: var(--accent); }
-.coin-header { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.coin-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
 .coin-header img { width: 56px; height: 56px; border-radius: 50%; }
 .coin-header h2 { font-size: 1.6em; color: var(--text-primary); font-weight: 700; }
 .coin-header .symbol { color: var(--text-secondary); font-size: 0.9em; font-weight: 500; }
-.coin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.coin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
 .stat-card { background: var(--bg-secondary); padding: 16px; border-radius: 6px; border: 1px solid var(--border); }
 .stat-label { color: var(--text-secondary); font-size: 0.85em; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
 .stat-value { font-size: 1.3em; font-weight: 600; color: var(--text-primary); }
 .stat-value.positive { color: var(--positive) !important; }
 .stat-value.negative { color: var(--negative) !important; }
 
-/* Миниатюрная плашка смарт-контракта */
 .contract-chip {
     display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
     background: var(--bg-secondary); border: 1px solid var(--border);
-    border-radius: 6px; padding: 6px 12px; margin-bottom: 20px; max-width: 100%;
+    border-radius: 6px; padding: 8px 12px; margin-bottom: 24px; max-width: 100%;
 }
 .contract-net { font-size: 0.78em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
 .contract-net b { color: var(--accent); }
 .contract-addr {
     font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 0.82em;
-    color: var(--text-primary); background: var(--bg-card); padding: 3px 8px;
+    color: var(--text-primary); background: var(--bg-card); padding: 4px 8px;
     border-radius: 4px; cursor: pointer; max-width: 280px; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; border: 1px solid transparent;
     transition: all 0.2s ease;
@@ -254,45 +264,25 @@ tbody tr:hover { background: var(--border); }
 .contract-addr:hover { border-color: var(--accent); }
 .contract-exp { font-size: 0.85em; color: var(--accent); text-decoration: none; white-space: nowrap; }
 .contract-exp:hover { text-decoration: underline; }
-.contract-none { font-size: 0.85em; color: var(--text-secondary); margin-bottom: 20px; }
+.contract-none { font-size: 0.85em; color: var(--text-secondary); margin-bottom: 24px; }
 
-/* Переключатель периодов графика */
-.chart-periods { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.chart-periods { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .period-btn {
-    padding: 6px 14px; background: var(--bg-card); border: 1px solid var(--border);
-    border-radius: 6px; color: var(--text-secondary); cursor: pointer; font-size: 0.85em;
+    padding: 8px 16px; background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text-secondary); cursor: pointer; font-size: 0.9em;
     font-weight: 500; transition: all 0.2s ease;
 }
 .period-btn:hover { color: var(--text-primary); border-color: var(--accent); }
 .period-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.period-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.chart-container { position: relative; background: var(--bg-secondary); padding: 20px; border-radius: 6px; border: 1px solid var(--border); margin-bottom: 24px; min-height: 300px; }
+.chart-container { position: relative; background: var(--bg-secondary); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 24px; }
 .chart-container h3 { color: var(--text-primary); margin-bottom: 16px; font-size: 1.1em; font-weight: 600; }
-.chart-container canvas { width: 100%; height: 300px; cursor: crosshair; display: block; }
+.chart-container canvas { width: 100%; height: 320px; cursor: crosshair; display: block; }
 .chart-crosshair { position: absolute; top: 20px; bottom: 20px; width: 1px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
 .chart-tooltip { position: absolute; background: var(--bg-secondary); border: 1px solid var(--accent); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.85em; pointer-events: none; opacity: 0; transition: opacity 0.15s; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); z-index: 5; }
 .chart-tooltip .tt-price { font-weight: 600; color: var(--accent); }
 .chart-tooltip .tt-date { color: var(--text-secondary); font-size: 0.85em; margin-top: 2px; }
-.chart-loader {
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    color: var(--text-secondary); font-size: 0.95em;
-    display: flex; align-items: center; gap: 8px;
-}
-.chart-loader::before {
-    content: '';
-    width: 16px; height: 16px;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.chart-error {
-    text-align: center; padding: 40px; color: var(--text-secondary);
-    font-size: 0.95em;
-}
+.chart-error { text-align: center; padding: 40px; color: var(--text-secondary); font-size: 0.95em; }
 
 .coin-description { background: var(--bg-secondary); padding: 20px; border-radius: 6px; border: 1px solid var(--border); line-height: 1.7; color: var(--text-secondary); margin-bottom: 20px; }
 .coin-description h3 { color: var(--text-primary); margin-bottom: 12px; font-size: 1.1em; font-weight: 600; }
@@ -301,7 +291,6 @@ tbody tr:hover { background: var(--border); }
 .coin-links a { padding: 10px 18px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); text-decoration: none; transition: all 0.2s ease; font-size: 0.9em; }
 .coin-links a:hover { border-color: var(--accent); color: var(--accent); }
 
-/* НОВОСТИ */
 .news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .news-card {
     background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
@@ -320,7 +309,6 @@ tbody tr:hover { background: var(--border); }
 .news-read-more { color: var(--accent); font-weight: 500; }
 .news-empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-secondary); }
 
-/* СТАТЬЯ НОВОСТИ */
 .post-article { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 32px; margin-bottom: 24px; }
 #view-article .back-btn { margin-top: 24px; }
 .post-article h1 { font-size: 2em; color: var(--text-primary); margin-bottom: 12px; line-height: 1.2; }
@@ -347,7 +335,7 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
 @media (max-width: 768px) {
     .leaders-section { grid-template-columns: 1fr; }
     .header-inner { grid-template-columns: auto 1fr auto; align-items: center; }
-    .fx-row { display: none; }
+    .header-controls { display: none; }
     .brand { gap: 10px; }
     .radar-logo { width: 48px; height: 48px; }
     header h1 { font-size: 2em; }

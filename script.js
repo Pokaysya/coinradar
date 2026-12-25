@@ -8,19 +8,13 @@ let sortAsc = true;
 let retryCount = 0;
 let fxRates = null;
 
-// Для графика с периодами
 let currentCoinId = null;
 let currentChartDays = 7;
 let chartPoints = [];
-let chartInteractionBound = false;
-let isChartLoading = false;
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
 
-// ============================================================
-// ТОСТ
-// ============================================================
 function showToast(msg) {
     const toast = document.getElementById('toast');
     toast.textContent = msg;
@@ -28,9 +22,6 @@ function showToast(msg) {
     setTimeout(() => toast.classList.remove('show'), 1500);
 }
 
-// ============================================================
-// ТЕМА
-// ============================================================
 function applyTheme(theme) {
     if (theme === 'dark') {
         document.body.classList.add('dark-theme');
@@ -52,9 +43,6 @@ document.getElementById('themeToggle').addEventListener('click', () => {
 });
 initTheme();
 
-// ============================================================
-// НАВИГАЦИЯ
-// ============================================================
 function switchView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -69,9 +57,6 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 
-// ============================================================
-// КУРСЫ ВАЛЮТ
-// ============================================================
 const FX_CACHE_KEY = 'coinradar_fx';
 const FX_CACHE_TTL = 60 * 60 * 1000;
 
@@ -109,9 +94,6 @@ function renderFx() {
     document.getElementById('fxEurRub').textContent = fmtNum(eurRub, 2);
 }
 
-// ============================================================
-// РЫНОК: хелперы
-// ============================================================
 function formatPrice(price) {
     const sym = currencySymbols[currentCurrency];
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -157,7 +139,6 @@ function getDescription(details) {
     return 'Описание недоступно.';
 }
 
-// --- Смарт-контракт ---
 const NETWORK_NAMES = {
     ethereum: 'Ethereum', 'binance-smart-chain': 'BNB Chain', bsc: 'BNB Chain',
     solana: 'Solana', 'polygon-pos': 'Polygon', base: 'Base', 'arbitrum-one': 'Arbitrum',
@@ -414,8 +395,6 @@ function toggleWatchlist(id) {
 async function openCoinPage(id) {
     currentCoinId = id;
     currentChartDays = 7;
-    chartInteractionBound = false;
-    isChartLoading = false;
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'block';
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
@@ -479,88 +458,228 @@ function renderCoinPage(details, descText) {
             </div>
         </div>`;
 
-    // Обработчики периодов с дебаунсом
     document.querySelectorAll('.period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (isChartLoading) return;
             document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            const days = btn.dataset.days;
-            currentChartDays = parseInt(days);
-            loadChart(currentCoinId, currentChartDays);
+            const days = parseInt(btn.dataset.days);
+            currentChartDays = days;
+            loadChart(currentCoinId, days);
         });
     });
 }
 
-// ============================================================
-// ГРАФИК
-// ============================================================
-function chartLayout(canvas) {
+function drawChart(points) {
+    const canvas = document.getElementById('coinChart');
+    if (!canvas || !points || !points.length) return;
+    
+    const ctx = canvas.getContext('2d');
     const rect = canvas.getBoundingClientRect();
-    const W = rect.width, H = 300;
-    const padL = 64, padR = 16, padT = 16, padB = 34;
-    return { W, H, padL, padR, padT, padB, plotW: W - padL - padR, plotH: H - padT - padB };
-}
-function axisPrice(v) {
-    if (v >= 1000) return '$' + (v / 1000).toFixed(1) + 'k';
-    if (v >= 1) return '$' + v.toFixed(2);
-    if (v >= 0.01) return '$' + v.toFixed(4);
-    return '$' + v.toPrecision(3);
-}
-function getVar(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
-
-function safeMin(arr) {
-    let m = arr[0];
-    for (let i = 1; i < arr.length; i++) if (arr[i] < m) m = arr[i];
-    return m;
-}
-function safeMax(arr) {
-    let m = arr[0];
-    for (let i = 1; i < arr.length; i++) if (arr[i] > m) m = arr[i];
-    return m;
-}
-
-function downsample(points, maxPoints) {
-    if (points.length <= maxPoints) return points;
-    const step = points.length / maxPoints;
-    const result = [];
-    for (let i = 0; i < maxPoints; i++) {
-        result.push(points[Math.floor(i * step)]);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    
+    const width = rect.width;
+    const height = rect.height;
+    const padding = { top: 20, right: 20, bottom: 40, left: 70 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+    
+    const prices = points.map(p => p[1]);
+    const times = points.map(p => p[0]);
+    
+    const minPrice = Math.min(...prices);
+    const maxPrice = Math.max(...prices);
+    const priceRange = maxPrice - minPrice || 1;
+    
+    const isUp = prices[prices.length - 1] >= prices[0];
+    const lineColor = isUp ? getComputedStyle(document.body).getPropertyValue('--positive').trim() || '#10b981' : getComputedStyle(document.body).getPropertyValue('--negative').trim() || '#ef4444';
+    const gridColor = 'rgba(148, 163, 184, 0.15)';
+    const labelColor = getComputedStyle(document.body).getPropertyValue('--text-secondary').trim() || '#64748b';
+    
+    ctx.clearRect(0, 0, width, height);
+    
+    // Сетка и подписи цен
+    const gridLines = 5;
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    
+    for (let i = 0; i <= gridLines; i++) {
+        const price = minPrice + (priceRange * i / gridLines);
+        const y = padding.top + chartHeight - (chartHeight * i / gridLines);
+        
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, y);
+        ctx.lineTo(width - padding.right, y);
+        ctx.stroke();
+        
+        ctx.fillStyle = labelColor;
+        let label;
+        if (price >= 1000) label = '$' + (price / 1000).toFixed(1) + 'k';
+        else if (price >= 1) label = '$' + price.toFixed(2);
+        else if (price >= 0.01) label = '$' + price.toFixed(4);
+        else label = '$' + price.toPrecision(3);
+        ctx.fillText(label, padding.left - 10, y);
     }
-    return result;
+    
+    // Подписи дат
+    const dateLabels = 6;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    
+    for (let i = 0; i <= dateLabels; i++) {
+        const idx = Math.floor(i * (points.length - 1) / dateLabels);
+        const x = padding.left + (chartWidth * i / dateLabels);
+        const date = new Date(times[idx]);
+        
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, padding.top);
+        ctx.lineTo(x, height - padding.bottom);
+        ctx.stroke();
+        
+        ctx.fillStyle = labelColor;
+        let label;
+        if (currentChartDays === 1) {
+            label = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        } else {
+            label = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+        }
+        ctx.fillText(label, x, height - padding.bottom + 10);
+    }
+    
+    // График
+    const getX = (i) => padding.left + (chartWidth * i / (points.length - 1));
+    const getY = (price) => padding.top + chartHeight - (chartHeight * (price - minPrice) / priceRange);
+    
+    // Заливка
+    const gradient = ctx.createLinearGradient(0, padding.top, 0, height - padding.bottom);
+    if (isUp) {
+        gradient.addColorStop(0, 'rgba(16, 185, 129, 0.2)');
+        gradient.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    } else {
+        gradient.addColorStop(0, 'rgba(239, 68, 68, 0.2)');
+        gradient.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    }
+    
+    ctx.beginPath();
+    ctx.moveTo(getX(0), height - padding.bottom);
+    for (let i = 0; i < points.length; i++) {
+        ctx.lineTo(getX(i), getY(prices[i]));
+    }
+    ctx.lineTo(getX(points.length - 1), height - padding.bottom);
+    ctx.closePath();
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    
+    // Линия
+    ctx.beginPath();
+    ctx.moveTo(getX(0), getY(prices[0]));
+    for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(getX(i), getY(prices[i]));
+    }
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    
+    // Сохраняем данные для тултипа
+    canvas._chartData = { points, padding, chartWidth, chartHeight, minPrice, priceRange };
+}
+
+function setupChartTooltip() {
+    const canvas = document.getElementById('coinChart');
+    if (!canvas || !canvas._chartData) return;
+    
+    // Удаляем старые элементы
+    const container = canvas.parentElement;
+    container.querySelectorAll('.chart-crosshair, .chart-tooltip').forEach(el => el.remove());
+    
+    const crosshair = document.createElement('div');
+    crosshair.className = 'chart-crosshair';
+    container.appendChild(crosshair);
+    
+    const tooltip = document.createElement('div');
+    tooltip.className = 'chart-tooltip';
+    container.appendChild(tooltip);
+    
+    canvas.addEventListener('mousemove', (e) => {
+        const data = canvas._chartData;
+        if (!data) return;
+        
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        if (x < data.padding.left || x > rect.width - data.padding.right ||
+            y < data.padding.top || y > rect.height - data.padding.bottom) {
+            crosshair.style.opacity = '0';
+            tooltip.style.opacity = '0';
+            return;
+        }
+        
+        const ratio = (x - data.padding.left) / data.chartWidth;
+        const idx = Math.round(ratio * (data.points.length - 1));
+        const safeIdx = Math.max(0, Math.min(data.points.length - 1, idx));
+        
+        const point = data.points[safeIdx];
+        const price = point[1];
+        const time = new Date(point[0]);
+        
+        const chartX = data.padding.left + (data.chartWidth * safeIdx / (data.points.length - 1));
+        const chartY = data.padding.top + data.chartHeight - (data.chartHeight * (price - data.minPrice) / data.priceRange);
+        
+        crosshair.style.left = chartX + 'px';
+        crosshair.style.opacity = '1';
+        
+        const dateStr = time.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        tooltip.innerHTML = `<div class="tt-price">${formatPrice(price)}</div><div class="tt-date">${dateStr}</div>`;
+        tooltip.style.opacity = '1';
+        
+        let ttLeft = chartX + 15;
+        if (ttLeft + tooltip.offsetWidth > rect.width) ttLeft = chartX - tooltip.offsetWidth - 15;
+        let ttTop = chartY - tooltip.offsetHeight - 10;
+        if (ttTop < 0) ttTop = chartY + 15;
+        
+        tooltip.style.left = ttLeft + 'px';
+        tooltip.style.top = ttTop + 'px';
+    });
+    
+    canvas.addEventListener('mouseleave', () => {
+        crosshair.style.opacity = '0';
+        tooltip.style.opacity = '0';
+    });
 }
 
 async function loadChart(id, days) {
     const canvas = document.getElementById('coinChart');
     if (!canvas) return;
-    if (isChartLoading) return;
-    isChartLoading = true;
-
+    
     const container = canvas.parentElement;
-    container.querySelectorAll('.chart-error, .chart-loader').forEach(el => el.remove());
-    canvas.style.display = 'none';
-    const loader = document.createElement('div');
-    loader.className = 'chart-loader';
-    loader.textContent = 'Загрузка графика…';
-    container.appendChild(loader);
-
-    container.querySelectorAll('.chart-crosshair, .chart-tooltip').forEach(el => el.remove());
-    chartInteractionBound = false;
-
+    container.querySelectorAll('.chart-error').forEach(el => el.remove());
+    canvas.style.display = 'block';
+    
     try {
         const data = await fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=${days}`);
         let points = data.prices;
-        if (points.length > 400) {
-            points = downsample(points, 400);
+        
+        // Прореживание для больших массивов
+        if (points.length > 500) {
+            const step = Math.ceil(points.length / 500);
+            points = points.filter((_, i) => i % step === 0);
         }
+        
         chartPoints = points;
-        loader.remove();
-        canvas.style.display = 'block';
         drawChart(points);
-        setupChartInteraction(canvas, points);
+        setupChartTooltip();
     } catch (e) {
         console.error('Ошибка графика:', e);
-        loader.remove();
         canvas.style.display = 'none';
         const errDiv = document.createElement('div');
         errDiv.className = 'chart-error';
@@ -570,116 +689,7 @@ async function loadChart(id, days) {
             errDiv.textContent = '⚠️ График недоступен. Попробуйте другой период.';
         }
         container.appendChild(errDiv);
-    } finally {
-        isChartLoading = false;
     }
-}
-
-function drawChart(points) {
-    const canvas = document.getElementById('coinChart');
-    if (!canvas || !points || !points.length) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const { W, H, padL, padR, padT, padB, plotW, plotH } = chartLayout(canvas);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    ctx.scale(dpr, dpr);
-
-    const prices = points.map(p => p[1]);
-    const times = points.map(p => p[0]);
-    const min = safeMin(prices), max = safeMax(prices);
-    const range = max - min || 1;
-    const n = points.length;
-    const xFor = i => padL + (i / (n - 1)) * plotW;
-    const yFor = v => padT + (1 - (v - min) / range) * plotH;
-    const gridColor = 'rgba(148,163,184,0.12)';
-    const labelColor = getVar('--text-secondary') || '#94a3b8';
-    ctx.font = '11px -apple-system, Segoe UI, Roboto, sans-serif';
-
-    const gridLines = 4;
-    for (let g = 0; g <= gridLines; g++) {
-        const val = min + range * (g / gridLines);
-        const y = yFor(val);
-        ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-        ctx.fillStyle = labelColor; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-        ctx.fillText(axisPrice(val), padL - 8, y);
-    }
-    const ticks = 6;
-    for (let t = 0; t <= ticks; t++) {
-        const idx = Math.round((t / ticks) * (n - 1));
-        const x = xFor(idx);
-        ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
-        const d = new Date(times[idx]);
-        let label;
-        if (currentChartDays === 1) {
-            label = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        } else {
-            label = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-        }
-        ctx.fillStyle = labelColor; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.fillText(label, x, padT + plotH + 8);
-    }
-    const isUp = prices[prices.length - 1] >= prices[0];
-    const color = isUp ? getVar('--positive') || '#10b981' : getVar('--negative') || '#ef4444';
-    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    grad.addColorStop(0, isUp ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.beginPath();
-    ctx.moveTo(xFor(0), padT + plotH);
-    prices.forEach((p, i) => ctx.lineTo(xFor(i), yFor(p)));
-    ctx.lineTo(xFor(n - 1), padT + plotH);
-    ctx.closePath();
-    ctx.fillStyle = grad; ctx.fill();
-    ctx.beginPath();
-    prices.forEach((p, i) => { const x = xFor(i), y = yFor(p); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.stroke();
-}
-
-function setupChartInteraction(canvas, points) {
-    if (!canvas || !points || !points.length) return;
-    if (chartInteractionBound) return;
-    chartInteractionBound = true;
-
-    const container = canvas.parentElement;
-    const crosshair = document.createElement('div');
-    crosshair.className = 'chart-crosshair';
-    container.appendChild(crosshair);
-    const tooltip = document.createElement('div');
-    tooltip.className = 'chart-tooltip';
-    container.appendChild(tooltip);
-
-    canvas.addEventListener('mousemove', (e) => {
-        const pts = chartPoints;
-        if (!pts || !pts.length) return;
-        const { padL, padT, plotW, plotH } = chartLayout(canvas);
-        const prices = pts.map(p => p[1]);
-        const ts = pts.map(p => p[0]);
-        const min = safeMin(prices), max = safeMax(prices);
-        const range = max - min || 1;
-        const n = prices.length;
-        const step = plotW / (n - 1);
-
-        const r = canvas.getBoundingClientRect();
-        const x = e.clientX - r.left;
-        let idx = Math.round((x - padL) / step);
-        idx = Math.max(0, Math.min(n - 1, idx));
-        const cx = padL + idx * step;
-        const cy = padT + (1 - (prices[idx] - min) / range) * plotH;
-        crosshair.style.left = (cx + canvas.offsetLeft) + 'px';
-        crosshair.style.opacity = '1';
-        const dateStr = new Date(ts[idx]).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        tooltip.innerHTML = `<div class="tt-price">${formatPrice(prices[idx])}</div><div class="tt-date">${dateStr}</div>`;
-        tooltip.style.opacity = '1';
-        let ttLeft = cx + canvas.offsetLeft + 12;
-        if (ttLeft + tooltip.offsetWidth > container.clientWidth) ttLeft = cx + canvas.offsetLeft - tooltip.offsetWidth - 12;
-        let ttTop = cy + canvas.offsetTop - tooltip.offsetHeight - 12;
-        if (ttTop < 0) ttTop = cy + canvas.offsetTop + 12;
-        tooltip.style.left = ttLeft + 'px';
-        tooltip.style.top = ttTop + 'px';
-    });
-    canvas.addEventListener('mouseleave', () => { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
 }
 
 function closeCoinPage() {
@@ -721,9 +731,6 @@ loadFx();
 setInterval(fetchCryptoData, 90000);
 setInterval(loadFx, FX_CACHE_TTL);
 
-// ============================================================
-// НОВОСТИ: только ForkLog
-// ============================================================
 const RSS_SOURCES = {
     forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' }
 };
