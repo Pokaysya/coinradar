@@ -310,6 +310,18 @@ tbody tr:hover { background: var(--border); }
 .seo-block details { margin-bottom: 8px; }
 .seo-block summary { cursor: pointer; color: var(--text-primary); font-weight: 600; }
 footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; color: var(--text-secondary); margin-top: 40px; border-top: 1px solid var(--border); font-size: 0.9em; }
+.beta-badge {
+    font-size: 0.35em;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 6px;
+    margin-left: 8px;
+    vertical-align: middle;
+    letter-spacing: 0.5px;
+}
 @media (max-width: 768px) {
     .leaders-section { grid-template-columns: 1fr; }
     .header-inner { grid-template-columns: auto 1fr auto; align-items: center; }
