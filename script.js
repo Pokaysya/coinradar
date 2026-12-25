@@ -1,5 +1,3 @@
-/* CoinRadar script.js final - с автодозагрузкой избранного */
-
 var currentData = [];
 var leadersBase = [];
 var watchExtra = [];
@@ -345,10 +343,7 @@ async function fetchCryptoData() {
         var data = await fetchPageWithFallback(1);
         applyMarkets(data, true);
         try { localStorage.setItem(MARKETS_CACHE_KEY, JSON.stringify({ ts: Date.now(), currency: currentCurrency, source: marketSource, data: currentData })); } catch (e) { }
-        // АВТОМАТИЧЕСКИ догружаем избранные монеты, если режим включен
-        if (showWatchlistOnly) {
-            await ensureWatchlistData();
-        }
+        if (showWatchlistOnly) await ensureWatchlistData();
     } catch (e) {
         retryCount++;
         if (retryCount <= 3) setTimeout(fetchCryptoData, retryCount * 3000);
@@ -524,7 +519,6 @@ async function ensureWatchlistData() {
             rows = m.map(attachSpark);
         } catch (e) { rows = []; }
     }
-    // FALLBACK: если CoinGecko недоступен, создаём минимальные карточки из кэша
     if (!rows.length && syms.length) {
         syms.forEach(function (sym) {
             var cached = sparkCache[sym.toLowerCase()];
