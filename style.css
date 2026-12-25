@@ -348,7 +348,14 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
     #cryptoTable { min-width: 640px; }
     #cryptoTable th:nth-child(1), #cryptoTable td:nth-child(1) { width: 44px; padding: 10px 6px; }
     #cryptoTable th:nth-child(2), #cryptoTable td:nth-child(2) { width: 180px; }
-    th, td { padding: 10px 12px; font-size: 0.85em; }
+        th, td { padding: 10px 12px; font-size: 0.85em; }
+    #cryptoTable th:nth-child(1), #cryptoTable td:nth-child(1) {
+        width: 44px;
+        padding: 10px 4px;
+        text-align: center;
+        vertical-align: middle;
+    }
+    #cryptoTable th:nth-child(1) .th-inner { justify-content: center; }
     .crypto-icon, .crypto-img { width: 28px; height: 28px; }
     .search-box { flex-direction: column; }
     .news-grid { grid-template-columns: 1fr; }
