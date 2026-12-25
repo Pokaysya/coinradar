@@ -256,4 +256,74 @@ tbody tr:hover { background: var(--border); }
 .chart-container { position: relative; background: var(--bg-secondary); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 24px; }
 .chart-container h3 { color: var(--text-primary); margin-bottom: 16px; font-size: 1.1em; font-weight: 600; }
 .chart-container canvas { width: 100%; height: 320px; cursor: crosshair; display: block; }
-.chart-crosshair { position: absolute; top: 20px; bottom: 20px; width: 1px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity
+.chart-crosshair { position: absolute; top: 20px; bottom: 20px; width: 1px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.chart-tooltip { position: absolute; background: var(--bg-secondary); border: 1px solid var(--accent); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.85em; pointer-events: none; opacity: 0; transition: opacity 0.15s; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); z-index: 5; }
+.chart-tooltip .tt-price { font-weight: 600; color: var(--accent); }
+.chart-tooltip .tt-date { color: var(--text-secondary); font-size: 0.85em; margin-top: 2px; }
+.chart-error { text-align: center; padding: 40px; color: var(--text-secondary); font-size: 0.95em; }
+.coin-description { background: var(--bg-secondary); padding: 20px; border-radius: 6px; border: 1px solid var(--border); line-height: 1.7; color: var(--text-secondary); margin-bottom: 20px; }
+.coin-description h3 { color: var(--text-primary); margin-bottom: 12px; font-size: 1.1em; font-weight: 600; }
+.coin-description p { font-size: 0.95em; }
+.coin-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); }
+.coin-links a { padding: 10px 18px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); text-decoration: none; transition: all 0.2s ease; font-size: 0.9em; }
+.coin-links a:hover { border-color: var(--accent); color: var(--accent); }
+.news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.news-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 18px; transition: all 0.2s ease; cursor: pointer; display: flex; flex-direction: column;
+}
+.news-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.news-source {
+    display: inline-block; padding: 3px 10px; background: rgba(59, 130, 246, 0.12);
+    color: var(--accent); border-radius: 20px; font-size: 0.75em; font-weight: 600;
+    margin-bottom: 10px; align-self: flex-start;
+}
+.news-title { font-size: 1.05em; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; line-height: 1.4; }
+.news-excerpt { font-size: 0.9em; color: var(--text-secondary); line-height: 1.5; margin-bottom: 12px; flex: 1; }
+.news-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.8em; color: var(--text-secondary); margin-top: auto; }
+.news-date { color: var(--text-secondary); }
+.news-read-more { color: var(--accent); font-weight: 500; }
+.news-empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-secondary); }
+.post-article { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 32px; margin-bottom: 24px; }
+#view-article .back-btn { margin-top: 24px; }
+.post-article h1 { font-size: 2em; color: var(--text-primary); margin-bottom: 12px; line-height: 1.2; }
+.post-meta-bar { display: flex; gap: 16px; align-items: center; color: var(--text-secondary); font-size: 0.9em; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.post-content { font-size: 1.05em; line-height: 1.8; color: var(--text-primary); }
+.post-content h2 { color: var(--accent); margin: 28px 0 14px; font-size: 1.4em; }
+.post-content h3 { color: var(--text-primary); margin: 22px 0 12px; font-size: 1.2em; }
+.post-content p { margin-bottom: 16px; }
+.post-content ul, .post-content ol { margin: 0 0 16px 24px; }
+.post-content li { margin-bottom: 6px; }
+.post-content blockquote { border-left: 3px solid var(--accent); padding: 10px 16px; margin: 16px 0; background: rgba(59, 130, 246, 0.05); color: var(--text-secondary); }
+.post-content img { max-width: 100%; max-height: 280px; width: auto; object-fit: contain; display: block; margin: 16px auto; border-radius: 8px; }
+.post-content a { color: var(--accent); text-decoration: none; }
+.post-content a:hover { text-decoration: underline; }
+.news-source-link {
+    display: inline-block; margin-top: 24px; padding: 10px 18px; background: var(--bg-secondary);
+    border: 1px solid var(--border); border-radius: 6px; color: var(--accent);
+    text-decoration: none; font-size: 0.9em; transition: all 0.2s ease;
+}
+.news-source-link:hover { border-color: var(--accent); }
+.seo-block { max-width: 1280px; margin: 0 auto; padding: 8px 24px 24px; color: var(--text-secondary); font-size: 0.92em; line-height: 1.7; }
+.seo-block h2 { color: var(--text-primary); font-size: 1.2em; margin: 18px 0 8px; }
+.seo-block p { margin-bottom: 10px; }
+.seo-block details { margin-bottom: 8px; }
+.seo-block summary { cursor: pointer; color: var(--text-primary); font-weight: 600; }
+footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; color: var(--text-secondary); margin-top: 40px; border-top: 1px solid var(--border); font-size: 0.9em; }
+@media (max-width: 768px) {
+    .leaders-section { grid-template-columns: 1fr; }
+    .header-inner { grid-template-columns: auto 1fr auto; align-items: center; }
+    .header-controls { display: none; }
+    .brand { gap: 10px; }
+    .radar-logo { width: 48px; height: 48px; }
+    header h1 { font-size: 1.8em; }
+    .main-nav { flex-wrap: wrap; }
+    .nav-btn { padding: 6px 14px; font-size: 0.85em; }
+    th, td { padding: 10px 12px; font-size: 0.85em; }
+    .crypto-icon, .crypto-img { width: 28px; height: 28px; }
+    .search-box { flex-direction: column; }
+    .news-grid { grid-template-columns: 1fr; }
+    .post-article { padding: 20px; }
+    .post-article h1 { font-size: 1.5em; }
+    .contract-addr { max-width: 180px; }
+}

@@ -2,7 +2,7 @@
    Markets: CoinGecko -> Coinlore (sticky)
    Details: CoinGecko (id auto-resolve) -> minimal from row
    Charts: CoinGecko -> Binance -> CryptoCompare (sticky)
-   Watchlist keyed by symbol, load-more, global search, sparkline cache */
+   Watchlist by symbol, load-more, global search, sparkline cache, news with 3 proxies */
 
 var currentData = [];
 var leadersBase = [];
@@ -1012,38 +1012,86 @@ setInterval(fetchCryptoData, 90000);
 setInterval(loadFx, FX_CACHE_TTL);
 
 var RSS_SOURCES = { forklog: { name: 'ForkLog', url: 'https://forklog.com/feed/' } };
-var RSS_CACHE_KEY = 'coinradar_news_cache_v4';
+var RSS_CACHE_KEY = 'coinradar_news_cache_v5';
 var RSS_CACHE_TTL = 15 * 60 * 1000;
 var newsLoaded = false;
 var allNewsItems = [];
-async function loadNews() {
-    var container = document.getElementById('newsList');
-    var cached = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || 'null');
-    if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL) && Array.isArray(cached.items)) {
-        allNewsItems = cached.items.filter(function (n) { return RSS_SOURCES[n.source]; });
-        allNewsItems.forEach(function (n, i) { n.uid = i; });
-        renderNews(); newsLoaded = true; return;
+function parseRssXml(xmlText) {
+    var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('bad xml');
+    var nodes = doc.getElementsByTagName('item');
+    var out = [];
+    for (var i = 0; i < nodes.length && i < 20; i++) {
+        var it = nodes[i];
+        var get = function (tag) {
+            var el = it.getElementsByTagName(tag)[0];
+            return el ? (el.textContent || '') : '';
+        };
+        out.push({ title: get('title'), link: get('link'), pubDate: get('pubDate'), content: get('description') });
     }
-    container.innerHTML = '<div class="loading">Загрузка новостей...</div>';
-    var results = await Promise.allSettled(
-        Object.keys(RSS_SOURCES).map(function (key) {
-            var src = RSS_SOURCES[key];
-            return fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(src.url) + '&count=20')
+    if (!out.length) throw new Error('no items');
+    return out;
+}
+async function fetchNewsRaw() {
+    var url = RSS_SOURCES.forklog.url;
+    var attempts = [
+        function () {
+            return fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(url))
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
-                    if (data.status !== 'ok') throw new Error('RSS error');
+                    if (data.status !== 'ok' || !data.items || !data.items.length) throw new Error('rss2json bad');
                     return data.items.map(function (item) {
-                        return { source: key, sourceName: src.name, title: item.title, link: item.link, pubDate: item.pubDate, content: item.content || item.description || '' };
+                        return { title: item.title, link: item.link, pubDate: item.pubDate, content: item.content || item.description || '' };
                     });
                 });
-        })
-    );
-    allNewsItems = [];
-    results.forEach(function (r) { if (r.status === 'fulfilled' && Array.isArray(r.value)) allNewsItems = allNewsItems.concat(r.value); });
-    allNewsItems.sort(function (a, b) { return new Date(b.pubDate) - new Date(a.pubDate); });
-    allNewsItems.forEach(function (n, i) { n.uid = i; });
-    localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
-    renderNews(); newsLoaded = true;
+        },
+        function () {
+            return fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(url))
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data || !data.contents) throw new Error('allorigins bad');
+                    return parseRssXml(data.contents);
+                });
+        },
+        function () {
+            return fetch('https://corsproxy.io/?url=' + encodeURIComponent(url))
+                .then(function (r) { return r.text(); })
+                .then(function (text) { return parseRssXml(text); });
+        }
+    ];
+    for (var i = 0; i < attempts.length; i++) {
+        try { return await attempts[i](); } catch (e) { }
+    }
+    throw new Error('all news proxies failed');
+}
+async function loadNews(force) {
+    var container = document.getElementById('newsList');
+    if (!force) {
+        var cached = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || 'null');
+        if (cached && (Date.now() - cached.ts < RSS_CACHE_TTL) && Array.isArray(cached.items) && cached.items.length) {
+            allNewsItems = cached.items;
+            allNewsItems.forEach(function (n, i) { n.uid = i; });
+            renderNews();
+            newsLoaded = true;
+            return;
+        }
+    }
+    container.innerHTML = '<div class="loading">Загрузка новостей...</div>';
+    try {
+        var items = await fetchNewsRaw();
+        allNewsItems = items.map(function (it) {
+            return { source: 'forklog', sourceName: 'ForkLog', title: it.title, link: it.link, pubDate: it.pubDate, content: it.content || '' };
+        });
+        allNewsItems.sort(function (a, b) { return new Date(b.pubDate) - new Date(a.pubDate); });
+        allNewsItems.forEach(function (n, i) { n.uid = i; });
+        try { localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems })); } catch (e) { }
+        renderNews();
+        newsLoaded = true;
+    } catch (e) {
+        container.innerHTML = '<div class="news-empty">Не удалось загрузить новости. <button id="newsRetry" class="watchlist-btn" style="margin-left:10px;">Повторить</button></div>';
+        var btn = document.getElementById('newsRetry');
+        if (btn) btn.addEventListener('click', function () { loadNews(true); });
+    }
 }
 function stripHtml(html) {
     var tmp = document.createElement('div');
