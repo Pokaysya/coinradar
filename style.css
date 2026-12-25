@@ -75,12 +75,13 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    height: 52px;
+    width: 104px;
+    height: 64px;
     padding: 8px 12px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 6px;
-    min-width: 70px;
+    box-sizing: border-box;
     transition: border-color 0.2s ease;
 }
 .header-controls .fx-card:hover,
@@ -94,8 +95,8 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     appearance: none;
     -webkit-appearance: none;
     display: block;
-    height: 52px;
-    min-width: 70px;
+    width: 104px;
+    height: 64px;
     padding: 8px 30px;
     text-align: center;
     text-align-last: center;
@@ -109,6 +110,7 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     color: var(--text-primary);
     font-size: 0.9em;
     cursor: pointer;
+    box-sizing: border-box;
     transition: border-color 0.2s ease;
 }
 .header-controls #currencySelect:hover { border-color: var(--accent); }
@@ -351,20 +353,4 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
     .post-article { padding: 20px; }
     .post-article h1 { font-size: 1.5em; }
     .contract-addr { max-width: 180px; }
-}
-/* Единый размер для всех 4 элементов шапки */
-.header-controls .fx-card,
-.header-controls #currencySelect,
-.header-controls .theme-btn {
-    width: 120px;
-    height: 64px;
-    min-width: 120px;
-    box-sizing: border-box;
-}
-.header-controls .fx-card,
-.header-controls .theme-btn {
-    padding: 8px 12px;
-}
-.header-controls #currencySelect {
-    padding: 8px 30px;
 }
