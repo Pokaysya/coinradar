@@ -61,7 +61,6 @@ header { background: var(--bg-secondary); border-bottom: 1px solid var(--border)
 header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
 .subtitle { text-align: center; color: var(--text-secondary); font-size: 0.95em; margin-top: 8px; }
 
-/* Компактные кнопки шапки (~вдвое меньше прежних) */
 .header-controls {
     display: flex;
     gap: 6px;
@@ -71,14 +70,15 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     margin-top: 12px;
 }
 .header-controls .fx-card,
+.header-controls #currencySelect,
 .header-controls .theme-btn {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    width: 78px;
-    height: 40px;
-    padding: 4px 8px;
+    width: 84px;
+    height: 44px;
+    padding: 4px 10px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -86,19 +86,18 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     transition: border-color 0.2s ease;
 }
 .header-controls .fx-card:hover,
+.header-controls #currencySelect:hover,
 .header-controls .theme-btn:hover { border-color: var(--accent); }
 .header-controls .fx-card { gap: 1px; cursor: default; }
-.header-controls .fx-pair { font-size: 0.6em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.4px; }
-.header-controls .fx-value { font-size: 0.85em; font-weight: 600; color: var(--text-primary); }
+.header-controls .fx-pair { font-size: 0.6em; line-height: 1.2; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.4px; }
+.header-controls .fx-value { font-size: 0.85em; line-height: 1.2; font-weight: 600; color: var(--text-primary); }
 .theme-btn { font-size: 1em; cursor: pointer; }
 
 .header-controls #currencySelect {
     appearance: none;
     -webkit-appearance: none;
     display: block;
-    width: 78px;
-    height: 40px;
-    padding: 4px 22px 4px 8px;
+    padding: 4px 24px 4px 8px;
     text-align: center;
     text-align-last: center;
     background-color: var(--bg-card);
@@ -114,7 +113,6 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     box-sizing: border-box;
     transition: border-color 0.2s ease;
 }
-.header-controls #currencySelect:hover { border-color: var(--accent); }
 
 .main-nav { display: flex; justify-content: center; gap: 8px; margin-top: 12px; padding: 0 24px; }
 .nav-btn {

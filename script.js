@@ -1,4 +1,4 @@
-/* CoinRadar script.js v-final
+/* CoinRadar script.js final
    Markets: CoinGecko -> CoinPaprika -> Coinlore
    Charts: CoinGecko -> Binance -> CryptoCompare
    Sparkline cache + CoinCap icons, 100 + load-more, global search */
