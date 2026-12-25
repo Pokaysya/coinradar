@@ -1,4 +1,4 @@
-/* CoinRadar script.js final
+/* CoinRadar script.js (clean, cors-safe)
    Markets: CoinGecko -> Coinlore (sticky)
    Details: CoinGecko (id auto-resolve) -> minimal from row
    Charts: CoinGecko -> Binance -> CryptoCompare (sticky)
@@ -153,9 +153,11 @@ function showGlobalTooltip(x, y, html) {
 }
 function hideGlobalTooltip() { globalTooltip.style.display = 'none'; }
 function getDescription(details) {
-    if (details.description && details.description.ru && details.description.ru.trim()) return details.description.ru.trim();
-    var en = details.description && details.description.en ? details.description.en.trim() : '';
-    if (en) return en;
+    if (details.description) {
+        if (typeof details.description === 'string' && details.description.trim()) return details.description.trim();
+        if (details.description.ru && details.description.ru.trim()) return details.description.ru.trim();
+        if (details.description.en && details.description.en.trim()) return details.description.en.trim();
+    }
     return 'Описание недоступно.';
 }
 
