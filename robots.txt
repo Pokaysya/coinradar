@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pokaysya.github.io/coinradar/sitemap.xml
