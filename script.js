@@ -1,7 +1,7 @@
 /* CoinRadar — script.js
-   Источники котировок: CoinGecko → CoinPaprika → Coinlore (авто-переключение при сбое).
-   Источники графиков: CoinGecko → Binance klines → CryptoCompare (авто-переключение при сбое).
-   Карточка монеты: CoinGecko → CoinPaprika. */
+   Котировки: CoinGecko → CoinPaprika → Coinlore (липкий источник, fail-fast).
+   Графики: CoinGecko → Binance → CryptoCompare (липкий источник, fail-fast).
+   Карточка: CoinGecko → CoinPaprika. Иконки резерва: CoinCap CDN. */
 
 let currentData = [];
 let previousData = {};
@@ -16,11 +16,14 @@ let currentCoinId = null;
 let currentChartDays = 7;
 let chartPoints = [];
 let chartLoading = false;
-let marketSource = 'coingecko';
+let marketSource = localStorage.getItem('coinradar_src') || 'coingecko';
+let chartSource = localStorage.getItem('coinradar_chart_src') || 'coingecko';
 let paprikaIdBySymbol = null;
+let refreshCounter = 0;
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
+const MARKETS_CACHE_KEY = 'coinradar_markets_cache';
 
 /* ---------- утилиты ---------- */
 function num(v) {
@@ -37,6 +40,9 @@ function priceObj(v) {
     const e = fxRates ? fxRates.EUR : 1;
     const r = fxRates ? fxRates.RUB : 1;
     return { usd: v, eur: v * e, rub: v * r };
+}
+function iconUrl(symbol) {
+    return 'https://assets.coincap.io/assets/icons/' + String(symbol || '').toLowerCase() + '@2x.png';
 }
 function showToast(msg) {
     const toast = document.getElementById('toast');
@@ -230,15 +236,15 @@ function fallbackCopy(text, done) {
     document.body.removeChild(ta);
 }
 
-/* ---------- HTTP с ретраями ---------- */
+/* ---------- HTTP: fail-fast (1 ретрай, 300мс) ---------- */
 async function fetchWithRetry(url, retries, delay) {
-    retries = retries || 3;
-    delay = delay || 2000;
+    retries = retries || 1;
+    delay = delay || 300;
     for (let i = 0; i < retries; i++) {
         try {
             const response = await fetch(url);
             if (response.status === 429) {
-                if (i < retries - 1) { await new Promise(function (r) { setTimeout(r, delay * (i + 1)); }); continue; }
+                if (i < retries - 1) { await new Promise(function (r) { setTimeout(r, delay); }); continue; }
                 throw new Error('Превышен лимит запросов');
             }
             if (!response.ok) throw new Error('Ошибка сети');
@@ -250,20 +256,35 @@ async function fetchWithRetry(url, retries, delay) {
     }
 }
 
-/* ---------- РЕЗЕРВНЫЕ ИСТОЧНИКИ КОТИРОВОК ---------- */
+/* ---------- кэш таблицы (мгновенный первый рендер) ---------- */
+function loadMarketsCache() {
+    try {
+        const c = JSON.parse(localStorage.getItem(MARKETS_CACHE_KEY) || 'null');
+        if (c && c.currency === currentCurrency && Array.isArray(c.data) && c.data.length) {
+            marketSource = c.source || marketSource;
+            applyMarkets(c.data);
+            return true;
+        }
+    } catch (e) { /* ignore */ }
+    return false;
+}
+function saveMarketsCache(data) {
+    try {
+        localStorage.setItem(MARKETS_CACHE_KEY, JSON.stringify({ ts: Date.now(), currency: currentCurrency, source: marketSource, data: data }));
+    } catch (e) { /* ignore */ }
+}
+
+/* ---------- источники котировок ---------- */
 function mapPaprikaTicker(t) {
     const q = (t.quotes && t.quotes.USD) || {};
     const p = num(q.price) || 0;
     return {
-        id: t.id,
-        symbol: t.symbol,
-        name: t.name,
-        market_cap_rank: t.rank,
+        id: t.id, symbol: t.symbol, name: t.name, market_cap_rank: t.rank,
         current_price: usdTo(p),
         price_change_percentage_24h: num(q.percent_change_24h),
         price_change_percentage_7d_in_currency: num(q.percent_change_7d),
         market_cap: usdTo(num(q.market_cap) || 0),
-        image: null,
+        image: iconUrl(t.symbol),
         sparkline_in_7d: null,
         _source: 'paprika'
     };
@@ -271,29 +292,33 @@ function mapPaprikaTicker(t) {
 function mapCoinloreTicker(t) {
     const p = num(t.price_usd) || 0;
     return {
-        id: 'cl-' + t.id,
-        symbol: t.symbol,
-        name: t.name,
-        market_cap_rank: num(t.rank),
+        id: 'cl-' + t.id, symbol: t.symbol, name: t.name, market_cap_rank: num(t.rank),
         current_price: usdTo(p),
         price_change_percentage_24h: num(t.percent_change_24h),
         price_change_percentage_7d_in_currency: num(t.percent_change_7d),
         market_cap: usdTo(num(t.market_cap_usd) || 0),
-        image: null,
+        image: iconUrl(t.symbol),
         sparkline_in_7d: null,
         _source: 'coinlore'
     };
 }
 async function fetchMarketsPaprika() {
-    const arr = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers?limit=100', 2, 1500);
+    const arr = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers?limit=100', 1, 300);
     if (!Array.isArray(arr) || !arr.length) throw new Error('paprika empty');
     return arr.map(mapPaprikaTicker);
 }
 async function fetchMarketsCoinlore() {
-    const j = await fetchWithRetry('https://api.coinlore.net/api/tickers/?start=0&limit=100', 2, 1500);
+    const j = await fetchWithRetry('https://api.coinlore.net/api/tickers/?start=0&limit=100', 1, 300);
     const arr = (j && j.data) || [];
     if (!arr.length) throw new Error('coinlore empty');
     return arr.map(mapCoinloreTicker);
+}
+async function fetchMarketsCoinGecko() {
+    return fetchWithRetry(
+        'https://api.coingecko.com/api/v3/coins/markets?vs_currency=' + currentCurrency +
+        '&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d',
+        1, 300
+    );
 }
 function applyMarkets(data) {
     data.forEach(function (coin) {
@@ -310,38 +335,36 @@ function applyMarkets(data) {
     displayLeaders();
 }
 async function fetchCryptoData() {
-    try {
-        const data = await fetchWithRetry(
-            'https://api.coingecko.com/api/v3/coins/markets?vs_currency=' + currentCurrency +
-            '&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d',
-            2, 1500
-        );
-        marketSource = 'coingecko';
-        applyMarkets(data);
-        return;
-    } catch (e1) {
+    refreshCounter++;
+    const probe = (marketSource === 'coingecko') || (refreshCounter % 5 === 0);
+    const order = [];
+    if (marketSource === 'paprika') order.push('paprika');
+    else if (marketSource === 'coinlore') order.push('coinlore');
+    if (probe) order.push('coingecko');
+    if (order.indexOf('paprika') === -1) order.push('paprika');
+    if (order.indexOf('coinlore') === -1) order.push('coinlore');
+    if (order.indexOf('coingecko') === -1) order.push('coingecko');
+    for (let i = 0; i < order.length; i++) {
+        const src = order[i];
         try {
-            const data = await fetchMarketsPaprika();
-            marketSource = 'paprika';
+            let data;
+            if (src === 'coingecko') data = await fetchMarketsCoinGecko();
+            else if (src === 'paprika') data = await fetchMarketsPaprika();
+            else data = await fetchMarketsCoinlore();
+            marketSource = src;
+            localStorage.setItem('coinradar_src', src);
             applyMarkets(data);
+            saveMarketsCache(data);
             return;
-        } catch (e2) {
-            try {
-                const data = await fetchMarketsCoinlore();
-                marketSource = 'coinlore';
-                applyMarkets(data);
-                return;
-            } catch (e3) {
-                console.error('Все источники котировок недоступны:', e3);
-                retryCount++;
-                if (retryCount <= 3) {
-                    setTimeout(fetchCryptoData, retryCount * 3000);
-                } else {
-                    document.getElementById('cryptoList').innerHTML =
-                        '<tr><td colspan="8" class="loading">⚠️ Не удалось загрузить данные. Попробуйте позже.</td></tr>';
-                }
-            }
-        }
+        } catch (e) { /* пробуем следующий источник */ }
+    }
+    console.error('Все источники котировок недоступны');
+    retryCount++;
+    if (retryCount <= 3) {
+        setTimeout(fetchCryptoData, retryCount * 3000);
+    } else {
+        document.getElementById('cryptoList').innerHTML =
+            '<tr><td colspan="8" class="loading">⚠️ Не удалось загрузить данные. Попробуйте позже.</td></tr>';
     }
 }
 
@@ -497,7 +520,7 @@ function toggleWatchlist(id) {
     displayCryptoData();
 }
 
-/* ---------- карточка монеты (CoinGecko → CoinPaprika) ---------- */
+/* ---------- карточка монеты ---------- */
 function symbolForId(id) {
     const c = currentData.find(function (x) { return x.id === id; });
     return c ? c.symbol : null;
@@ -506,7 +529,7 @@ async function resolvePaprikaId(id) {
     if (marketSource === 'paprika') return id;
     const sym = (symbolForId(id) || id.split('-')[0] || '').toLowerCase();
     if (!paprikaIdBySymbol) {
-        const arr = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers?limit=300', 2, 1500);
+        const arr = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers?limit=300', 1, 300);
         paprikaIdBySymbol = {};
         arr.forEach(function (t) { paprikaIdBySymbol[String(t.symbol).toLowerCase()] = t.id; });
     }
@@ -515,8 +538,8 @@ async function resolvePaprikaId(id) {
 async function fetchDetailsPaprika(id) {
     const pid = await resolvePaprikaId(id);
     if (!pid) throw new Error('paprika id not found');
-    const coin = await fetchWithRetry('https://api.coinpaprika.com/v1/coins/' + pid, 2, 1500);
-    const ticker = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers/' + pid, 2, 1500);
+    const coin = await fetchWithRetry('https://api.coinpaprika.com/v1/coins/' + pid, 1, 300);
+    const ticker = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers/' + pid, 1, 300);
     const q = (ticker.quotes && ticker.quotes.USD) || {};
     const p = num(q.price) || 0;
     const links = coin.links || {};
@@ -537,7 +560,7 @@ async function fetchDetailsPaprika(id) {
         name: coin.name,
         symbol: coin.symbol,
         market_cap_rank: coin.rank,
-        image: { large: '' },
+        image: { large: iconUrl(coin.symbol) },
         description: { ru: '', en: coin.description || '' },
         links: {
             homepage: website ? [website] : [],
@@ -555,6 +578,23 @@ async function fetchDetailsPaprika(id) {
         }
     };
 }
+async function fetchDetails(id) {
+    const preferPaprika = (marketSource === 'paprika' || marketSource === 'coinlore');
+    const order = preferPaprika ? ['paprika', 'coingecko'] : ['coingecko', 'paprika'];
+    for (let i = 0; i < order.length; i++) {
+        try {
+            if (order[i] === 'coingecko') {
+                return await fetchWithRetry(
+                    'https://api.coingecko.com/api/v3/coins/' + id +
+                    '?localization=true&tickers=false&market_data=true&community_data=false&developer_data=false',
+                    1, 300
+                );
+            }
+            return await fetchDetailsPaprika(id);
+        } catch (e) { /* next */ }
+    }
+    throw new Error('no details source');
+}
 async function openCoinPage(id) {
     currentCoinId = id;
     currentChartDays = 7;
@@ -564,18 +604,10 @@ async function openCoinPage(id) {
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
     let details = null;
     try {
-        details = await fetchWithRetry(
-            'https://api.coingecko.com/api/v3/coins/' + id +
-            '?localization=true&tickers=false&market_data=true&community_data=false&developer_data=false',
-            2, 1500
-        );
+        details = await fetchDetails(id);
     } catch (e) {
-        try {
-            details = await fetchDetailsPaprika(id);
-        } catch (e2) {
-            document.getElementById('coinContent').innerHTML = '<div class="loading">⚠️ Ошибка загрузки</div>';
-            return;
-        }
+        document.getElementById('coinContent').innerHTML = '<div class="loading">⚠️ Ошибка загрузки</div>';
+        return;
     }
     renderCoinPage(details, getDescription(details));
     await loadChart(id, 7);
@@ -641,7 +673,7 @@ function renderCoinPage(details, descText) {
     });
 }
 
-/* ---------- график: CoinGecko → Binance → CryptoCompare ---------- */
+/* ---------- график ---------- */
 function minMax(values) {
     let min = values[0];
     let max = values[0];
@@ -663,7 +695,7 @@ async function binancePoints(symbol, days) {
         : days === 7 ? { interval: '1h', limit: 168 }
             : { interval: '4h', limit: 180 };
     const url = 'https://api.binance.com/api/v3/klines?symbol=' + symbol.toUpperCase() + 'USDT&interval=' + cfg.interval + '&limit=' + cfg.limit;
-    const arr = await fetchWithRetry(url, 2, 1500);
+    const arr = await fetchWithRetry(url, 1, 300);
     if (!Array.isArray(arr) || !arr.length) throw new Error('binance empty');
     return arr.map(function (k) { return [k[0], usdTo(parseFloat(k[4]))]; });
 }
@@ -671,27 +703,39 @@ async function cryptoComparePoints(symbol, days) {
     const type = days === 30 ? 'histoday' : 'histohour';
     const limit = days === 1 ? 24 : days === 7 ? 168 : 30;
     const url = 'https://min-api.cryptocompare.com/data/v2/' + type + '?fsym=' + symbol.toUpperCase() + '&tsym=USD&limit=' + limit;
-    const j = await fetchWithRetry(url, 2, 1500);
+    const j = await fetchWithRetry(url, 1, 300);
     const rows = j && j.Data && j.Data.Data;
     if (!rows || !rows.length) throw new Error('cryptocompare empty');
     return rows.map(function (d) { return [d.time * 1000, usdTo(d.close)]; });
 }
 async function fetchChartPoints(id, days) {
-    try {
-        const d = await fetchWithRetry(
-            'https://api.coingecko.com/api/v3/coins/' + id + '/market_chart?vs_currency=' + currentCurrency + '&days=' + days,
-            2, 1500
-        );
-        if (d && d.prices && d.prices.length) return thinPoints(d.prices);
-        throw new Error('coingecko empty');
-    } catch (e1) {
-        const sym = symbolForId(id);
-        if (sym) {
-            try { return thinPoints(await binancePoints(sym, days)); } catch (e2) { /* next */ }
-            try { return thinPoints(await cryptoComparePoints(sym, days)); } catch (e3) { /* next */ }
-        }
-        throw new Error('no chart source');
+    const sym = symbolForId(id);
+    const order = chartSource === 'binance' ? ['binance', 'coingecko', 'cryptocompare']
+        : chartSource === 'cryptocompare' ? ['cryptocompare', 'coingecko', 'binance']
+            : ['coingecko', 'binance', 'cryptocompare'];
+    for (let i = 0; i < order.length; i++) {
+        const s = order[i];
+        try {
+            let pts;
+            if (s === 'coingecko') {
+                const d = await fetchWithRetry(
+                    'https://api.coingecko.com/api/v3/coins/' + id + '/market_chart?vs_currency=' + currentCurrency + '&days=' + days,
+                    1, 300
+                );
+                if (d && d.prices && d.prices.length) pts = thinPoints(d.prices); else throw new Error('cg empty');
+            } else if (s === 'binance') {
+                if (!sym) throw new Error('no symbol');
+                pts = thinPoints(await binancePoints(sym, days));
+            } else {
+                if (!sym) throw new Error('no symbol');
+                pts = thinPoints(await cryptoComparePoints(sym, days));
+            }
+            chartSource = s;
+            localStorage.setItem('coinradar_chart_src', s);
+            return pts;
+        } catch (e) { /* next */ }
     }
+    throw new Error('no chart source');
 }
 function drawChart(points) {
     const canvas = document.getElementById('coinChart');
@@ -898,6 +942,7 @@ document.getElementById('watchlistToggle').addEventListener('click', function ()
 });
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 
+loadMarketsCache();
 fetchCryptoData();
 loadFx();
 setInterval(fetchCryptoData, 90000);
@@ -931,11 +976,8 @@ async function loadNews() {
                     if (data.status !== 'ok') throw new Error('RSS error');
                     return data.items.map(function (item) {
                         return {
-                            source: key,
-                            sourceName: src.name,
-                            title: item.title,
-                            link: item.link,
-                            pubDate: item.pubDate,
+                            source: key, sourceName: src.name,
+                            title: item.title, link: item.link, pubDate: item.pubDate,
                             content: item.content || item.description || ''
                         };
                     });
