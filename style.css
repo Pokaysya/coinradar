@@ -352,3 +352,19 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
     .post-article h1 { font-size: 1.5em; }
     .contract-addr { max-width: 180px; }
 }
+/* Единый размер для всех 4 элементов шапки */
+.header-controls .fx-card,
+.header-controls #currencySelect,
+.header-controls .theme-btn {
+    width: 120px;
+    height: 64px;
+    min-width: 120px;
+    box-sizing: border-box;
+}
+.header-controls .fx-card,
+.header-controls .theme-btn {
+    padding: 8px 12px;
+}
+.header-controls #currencySelect {
+    padding: 8px 30px;
+}
