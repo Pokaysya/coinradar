@@ -3,30 +3,51 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CoinRadar — курс криптовалют онлайн</title>
-<meta name="description" content="CoinRadar — бесплатный мониторинг криптовалют: курс биткоина, эфира и 100+ монет, графики, лидеры роста, новости.">
+<title>CoinRadar — курс криптовалют онлайн, мониторинг и новости</title>
+<meta name="description" content="CoinRadar — бесплатный мониторинг криптовалют в реальном времени: курс биткоина, эфира и 100+ монет, графики, лидеры роста и падения, курс доллара и евро к рублю, новости криптовалют.">
+<meta name="keywords" content="курс криптовалют, курс биткоина, криптовалюты онлайн, мониторинг криптовалют, курс доллара к рублю, новости криптовалют, bitcoin, ethereum, coinradar">
+<meta name="robots" content="index, follow">
 <link rel="canonical" href="https://pokaysya.github.io/coinradar/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CoinRadar">
+<meta property="og:title" content="CoinRadar — курс криптовалют онлайн и новости">
+<meta property="og:description" content="Мониторинг криптовалют в реальном времени: курсы, графики, лидеры роста и падения, новости криптовалют.">
+<meta property="og:url" content="https://pokaysya.github.io/coinradar/">
+<meta property="og:locale" content="ru_RU">
+<link rel="preconnect" href="https://api.coingecko.com">
+<link rel="preconnect" href="https://open.er-api.com">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "CoinRadar",
+  "url": "https://pokaysya.github.io/coinradar/",
+  "description": "Мониторинг криптовалют в реальном времени: курсы, графики, лидеры роста и падения, новости криптовалют.",
+  "inLanguage": "ru"
+}
+</script>
 </head>
 <body>
 <header>
 <div class="header-inner">
 <div class="header-left"></div>
 <a href="https://coinradar.ru" class="brand">
-<svg viewBox="0 0 64 64" class="radar-logo"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/></svg>
+<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>
 <h1>CoinRadar</h1>
 </a>
 <div class="header-right">
 <div class="header-controls">
 <div class="fx-card"><span class="fx-pair">USD/RUB</span><span class="fx-value" id="fxUsdRub">—</span></div>
 <div class="fx-card"><span class="fx-pair">EUR/RUB</span><span class="fx-value" id="fxEurRub">—</span></div>
-<select id="currencySelect"><option value="usd">USD $</option><option value="eur">EUR €</option><option value="rub">RUB ₽</option></select>
-<button id="themeToggle" class="theme-btn">🌙</button>
+<select id="currencySelect" aria-label="Валюта отображения"><option value="usd">USD $</option><option value="eur">EUR €</option><option value="rub">RUB ₽</option></select>
+<button id="themeToggle" class="theme-btn" aria-label="Переключить тему">🌙</button>
 </div>
 </div>
 </div>
-<nav class="main-nav">
+<nav class="main-nav" aria-label="Основная навигация">
 <button class="nav-btn active" data-view="market">Рынок</button>
 <button class="nav-btn" data-view="news">Новости</button>
 </nav>
@@ -39,7 +60,7 @@
 <div class="leaders-block"><h3>📉 Лидеры падения</h3><div id="topLosers" class="leaders-list"></div></div>
 </div>
 <div class="search-box">
-<div class="search-input-wrap"><input type="text" id="searchInput" placeholder="🔍 Найти монету..."><button id="clearSearch" class="clear-search-btn" style="display:none;">✕</button></div>
+<div class="search-input-wrap"><input type="text" id="searchInput" placeholder="🔍 Найти монету (например, Bitcoin или BTC)..."><button id="clearSearch" class="clear-search-btn" aria-label="Очистить" style="display:none;">✕</button></div>
 <button id="watchlistToggle" class="watchlist-btn">⭐ Избранное</button>
 </div>
 <div id="mainView" class="table-container">
@@ -54,13 +75,22 @@
 <th data-col="marketCap"><span class="th-inner">Капитализация <span class="sort-arrow">⇅</span></span></th>
 <th><span class="th-inner">⭐</span></th>
 </tr></thead>
-<tbody id="cryptoList"><tr><td colspan="8" class="loading">Загрузка...</td></tr></tbody>
+<tbody id="cryptoList"><tr><td colspan="8" class="loading">Загрузка данных...</td></tr></tbody>
 </table>
 </div>
-<div id="coinView" class="coin-details" style="display:none;"><button id="backButton" class="back-btn">← Назад</button><div id="coinContent"></div></div>
+<div id="coinView" class="coin-details" style="display:none;">
+<button id="backButton" class="back-btn">← Назад к списку</button>
+<div id="coinContent"></div>
+</div>
 </section>
-<section id="view-news" class="view"><div class="section-header"><h2>Новости</h2><p class="section-desc">ForkLog</p></div><div id="newsList" class="news-grid"><div class="loading">Загрузка...</div></div></section>
-<section id="view-article" class="view"><button id="backToNews" class="back-btn">← Назад</button><article id="articleContent" class="post-article"></article></section>
+<section id="view-news" class="view">
+<div class="section-header"><h2>Новости криптоиндустрии</h2><p class="section-desc">ForkLog</p></div>
+<div id="newsList" class="news-grid"><div class="loading">Загрузка новостей...</div></div>
+</section>
+<section id="view-article" class="view">
+<button id="backToNews" class="back-btn">← Назад к новостям</button>
+<article id="articleContent" class="post-article"></article>
+</section>
 </main>
 <footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p></div></footer>
 <div id="tooltip" class="global-tooltip" style="display:none;"></div>
