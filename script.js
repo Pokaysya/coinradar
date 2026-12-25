@@ -1,12 +1,15 @@
-/* CoinRadar script.js final
-   Markets: CoinGecko -> CoinPaprika -> Coinlore
-   Charts: CoinGecko -> Binance -> CryptoCompare
-   Sparkline cache + CoinCap icons, 100 + load-more, global search */
+/* CoinRadar script.js final-fix
+   Markets: CoinGecko -> CoinPaprika -> Coinlore (sticky source)
+   Charts: CoinGecko -> Binance -> CryptoCompare (sticky source)
+   Watchlist keyed by SYMBOL (stable across sources), favorites auto-refetch */
 
 var currentData = [];
 var leadersBase = [];
+var watchExtra = [];
 var previousData = {};
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
+var idBySymbol = {};
+try { idBySymbol = JSON.parse(localStorage.getItem('coinradar_idbysym') || '{}') || {}; } catch (e) { idBySymbol = {}; }
 var currentCurrency = 'usd';
 var showWatchlistOnly = false;
 var sortCol = -1;
@@ -48,6 +51,7 @@ function priceObj(v) {
 function iconUrl(symbol) {
     return 'https://assets.coincap.io/assets/icons/' + String(symbol || '').toLowerCase() + '@2x.png';
 }
+function symOf(c) { return String((c && c.symbol) || '').toUpperCase(); }
 function showToast(msg) {
     var toast = document.getElementById('toast');
     toast.textContent = msg;
@@ -258,6 +262,13 @@ function attachSpark(c) {
     }
     return c;
 }
+function rememberIds(data) {
+    var changed = false;
+    data.forEach(function (c) {
+        if (c.id && c.symbol && idBySymbol[symOf(c)] !== c.id) { idBySymbol[symOf(c)] = c.id; changed = true; }
+    });
+    if (changed) { try { localStorage.setItem('coinradar_idbysym', JSON.stringify(idBySymbol)); } catch (e) { } }
+}
 
 function mapPaprikaTicker(t) {
     var q = (t.quotes && t.quotes.USD) || {};
@@ -302,13 +313,11 @@ async function fetchMarketsPage(source, page) {
     return rows.map(mapCoinloreTicker);
 }
 function marketOrder() {
-    var order = [];
-    if (marketSource === 'paprika') order.push('paprika');
-    else if (marketSource === 'coinlore') order.push('coinlore');
-    if (marketSource === 'coingecko' || refreshCounter % 5 === 0) order.push('coingecko');
-    if (order.indexOf('paprika') === -1) order.push('paprika');
-    if (order.indexOf('coinlore') === -1) order.push('coinlore');
-    if (order.indexOf('coingecko') === -1) order.push('coingecko');
+    var order = [marketSource];
+    if (marketSource !== 'coingecko' && refreshCounter % 5 === 0) order.unshift('coingecko');
+    ['coingecko', 'paprika', 'coinlore'].forEach(function (s) {
+        if (order.indexOf(s) === -1) order.push(s);
+    });
     return order;
 }
 async function fetchPageWithFallback(page) {
@@ -332,6 +341,7 @@ function applyMarkets(data, reset) {
         }
         previousData[coin.id] = coin.current_price;
     });
+    rememberIds(data);
     if (reset) {
         currentData = data;
         leadersBase = data.slice(0, 100);
@@ -436,6 +446,7 @@ async function globalSearch(term) {
             results = tickers.filter(Boolean).map(mapPaprikaTicker);
         } catch (e2) { results = []; }
     }
+    rememberIds(results);
     searchMode = true;
     searchResults = results;
     setBanner(results.length
@@ -445,12 +456,77 @@ async function globalSearch(term) {
     updateLoadMore();
 }
 
+/* ---------- избранное (по символу, стабильно между источниками) ---------- */
+function isWatched(c) {
+    var s = symOf(c);
+    return watchlist.indexOf(s) !== -1 || watchlist.indexOf(c.id) !== -1;
+}
+function findById(id) {
+    return currentData.find(function (x) { return x.id === id; }) ||
+        searchResults.find(function (x) { return x.id === id; }) ||
+        watchExtra.find(function (x) { return x.id === id; }) || null;
+}
+function saveWatchlist() {
+    localStorage.setItem('coinradar_watchlist', JSON.stringify(watchlist));
+}
+function toggleWatchlistById(id) {
+    var c = findById(id);
+    if (c) {
+        var s = symOf(c);
+        var i = watchlist.indexOf(s);
+        if (i > -1) watchlist.splice(i, 1);
+        else {
+            var j = watchlist.indexOf(c.id);
+            if (j > -1) watchlist.splice(j, 1);
+            watchlist.push(s);
+        }
+    } else {
+        var k = watchlist.indexOf(id);
+        if (k > -1) watchlist.splice(k, 1); else watchlist.push(id);
+    }
+    saveWatchlist();
+    displayCryptoData();
+    updateLoadMore();
+}
+async function ensureWatchlistData() {
+    watchExtra = [];
+    var have = {};
+    currentData.forEach(function (c) { have[symOf(c)] = 1; have[c.id] = 1; });
+    var ids = [];
+    watchlist.forEach(function (key) {
+        if (have[key]) return;
+        var id = idBySymbol[key] || null;
+        if (id && have[id]) return;
+        if (id && ids.indexOf(id) === -1) ids.push(id);
+    });
+    if (!ids.length) { displayCryptoData(); return; }
+    ids = ids.slice(0, 50);
+    var rows = [];
+    try {
+        var m = await fetchWithRetry(
+            'https://api.coingecko.com/api/v3/coins/markets?vs_currency=' + currentCurrency +
+            '&ids=' + ids.join(',') + '&sparkline=true&price_change_percentage=24h,7d');
+        rememberSpark(m);
+        rows = m.map(attachSpark);
+    } catch (e) {
+        for (var i = 0; i < ids.length; i++) {
+            try {
+                var t = await fetchWithRetry('https://api.coinpaprika.com/v1/tickers/' + ids[i]);
+                rows.push(mapPaprikaTicker(t));
+            } catch (e2) { }
+        }
+    }
+    watchExtra = rows;
+    rememberIds(rows);
+    displayCryptoData();
+}
+
 function displayCryptoData() {
     var tbody = document.getElementById('cryptoList');
     tbody.innerHTML = '';
-    var base = searchMode ? searchResults : currentData;
+    var base = searchMode ? searchResults : (showWatchlistOnly ? currentData.concat(watchExtra) : currentData);
     var filtered = base;
-    if (showWatchlistOnly) filtered = filtered.filter(function (c) { return watchlist.includes(c.id); });
+    if (showWatchlistOnly) filtered = filtered.filter(isWatched);
     var searchTerm = document.getElementById('searchInput').value.toLowerCase();
     if (searchTerm && !searchMode) {
         filtered = filtered.filter(function (c) {
@@ -506,8 +582,7 @@ function displayCryptoData() {
         var spark = crypto.sparkline_in_7d && crypto.sparkline_in_7d.price;
         row.insertCell().innerHTML = makeSparkline(spark);
         row.insertCell().textContent = formatMarketCap(crypto.market_cap);
-        var isWatched = watchlist.includes(crypto.id);
-        row.insertCell().innerHTML = '<button class="watchlist-star" data-id="' + crypto.id + '">' + (isWatched ? '⭐' : '☆') + '</button>';
+        row.insertCell().innerHTML = '<button class="watchlist-star" data-id="' + crypto.id + '">' + (isWatched(crypto) ? '⭐' : '☆') + '</button>';
         row.addEventListener('click', function (e) {
             if (!e.target.classList.contains('watchlist-star')) openCoinPage(crypto.id);
         });
@@ -515,7 +590,7 @@ function displayCryptoData() {
     document.querySelectorAll('.watchlist-star').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleWatchlist(btn.dataset.id);
+            toggleWatchlistById(btn.dataset.id);
         });
     });
     attachSparklineTooltips();
@@ -584,16 +659,9 @@ function displayLeaders() {
     document.getElementById('topGainers').innerHTML = render(gainers, 'positive', '+');
     document.getElementById('topLosers').innerHTML = render(losers, 'negative', '');
 }
-function toggleWatchlist(id) {
-    var idx = watchlist.indexOf(id);
-    if (idx > -1) watchlist.splice(idx, 1); else watchlist.push(id);
-    localStorage.setItem('coinradar_watchlist', JSON.stringify(watchlist));
-    displayCryptoData();
-    updateLoadMore();
-}
 
 function symbolForId(id) {
-    var c = currentData.find(function (x) { return x.id === id; }) || searchResults.find(function (x) { return x.id === id; });
+    var c = findById(id);
     return c ? c.symbol : null;
 }
 async function resolvePaprikaId(id) {
@@ -947,11 +1015,14 @@ document.getElementById('currencySelect').addEventListener('change', function (e
     currentCurrency = e.target.value;
     searchMode = false; searchResults = []; setBanner('');
     fetchCryptoData();
+    if (showWatchlistOnly) ensureWatchlistData();
 });
 document.getElementById('watchlistToggle').addEventListener('click', function () {
     showWatchlistOnly = !showWatchlistOnly;
     document.getElementById('watchlistToggle').classList.toggle('active');
-    displayCryptoData(); updateLoadMore();
+    if (showWatchlistOnly) ensureWatchlistData();
+    else { watchExtra = []; displayCryptoData(); }
+    updateLoadMore();
 });
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 
@@ -961,6 +1032,7 @@ document.getElementById('backButton').addEventListener('click', closeCoinPage);
         if (c && c.currency === currentCurrency && Array.isArray(c.data) && c.data.length) {
             marketSource = c.source || marketSource;
             currentData = c.data.map(attachSpark);
+            rememberIds(currentData);
             leadersBase = currentData.slice(0, 100);
             lastFetchCount = currentData.length;
             displayCryptoData(); displayLeaders(); updateLoadMore();
