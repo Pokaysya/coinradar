@@ -13,7 +13,7 @@ let currentCoinId = null;
 let currentChartDays = 7;
 let chartPoints = [];
 let chartInteractionBound = false;
-let isChartLoading = false; // дебаунс
+let isChartLoading = false;
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
@@ -466,8 +466,6 @@ function renderCoinPage(details, descText) {
                 <button class="period-btn" data-days="1">1Д</button>
                 <button class="period-btn active" data-days="7">1Н</button>
                 <button class="period-btn" data-days="30">1М</button>
-                <button class="period-btn" data-days="365">1Г</button>
-                <button class="period-btn" data-days="max">Всё</button>
             </div>
             <canvas id="coinChart"></canvas>
         </div>
@@ -484,18 +482,18 @@ function renderCoinPage(details, descText) {
     // Обработчики периодов с дебаунсом
     document.querySelectorAll('.period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (isChartLoading) return; // игнорируем клики во время загрузки
+            if (isChartLoading) return;
             document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             const days = btn.dataset.days;
-            currentChartDays = days === 'max' ? 'max' : parseInt(days);
+            currentChartDays = parseInt(days);
             loadChart(currentCoinId, currentChartDays);
         });
     });
 }
 
 // ============================================================
-// ГРАФИК — ИСПРАВЛЕННАЯ ВЕРСИЯ
+// ГРАФИК
 // ============================================================
 function chartLayout(canvas) {
     const rect = canvas.getBoundingClientRect();
@@ -535,20 +533,17 @@ function downsample(points, maxPoints) {
 async function loadChart(id, days) {
     const canvas = document.getElementById('coinChart');
     if (!canvas) return;
-    if (isChartLoading) return; // дебаунс
+    if (isChartLoading) return;
     isChartLoading = true;
 
     const container = canvas.parentElement;
-    // Удаляем старые errDiv и лоадеры
     container.querySelectorAll('.chart-error, .chart-loader').forEach(el => el.remove());
-    // Скрываем canvas, показываем лоадер
     canvas.style.display = 'none';
     const loader = document.createElement('div');
     loader.className = 'chart-loader';
     loader.textContent = 'Загрузка графика…';
     container.appendChild(loader);
 
-    // Сброс тултипа/крестлайна
     container.querySelectorAll('.chart-crosshair, .chart-tooltip').forEach(el => el.remove());
     chartInteractionBound = false;
 
@@ -559,7 +554,6 @@ async function loadChart(id, days) {
             points = downsample(points, 400);
         }
         chartPoints = points;
-        // Убираем лоадер, показываем canvas
         loader.remove();
         canvas.style.display = 'block';
         drawChart(points);
@@ -570,7 +564,6 @@ async function loadChart(id, days) {
         canvas.style.display = 'none';
         const errDiv = document.createElement('div');
         errDiv.className = 'chart-error';
-        // Отдельный текст для 429
         if (e.message && e.message.includes('лимит')) {
             errDiv.textContent = '⚠️ Лимит API исчерпан. Подождите минуту и попробуйте снова.';
         } else {
@@ -621,8 +614,6 @@ function drawChart(points) {
         let label;
         if (currentChartDays === 1) {
             label = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        } else if (currentChartDays === 'max' || currentChartDays >= 365) {
-            label = d.toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' });
         } else {
             label = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
         }

@@ -40,7 +40,7 @@ body {
 header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 16px 0; }
 .header-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 .header-left { justify-self: start; }
-.header-right { justify-self: end; }
+.header-right { justify-self: end; align-self: end; }
 .brand { justify-self: center; display: flex; align-items: center; gap: 14px; text-decoration: none; }
 .brand:hover h1 { opacity: 0.8; }
 .radar-logo { width: 64px; height: 64px; color: var(--accent); }
@@ -52,39 +52,27 @@ header { background: var(--bg-secondary); border-bottom: 1px solid var(--border)
 header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
 .subtitle { text-align: center; color: var(--text-secondary); font-size: 0.95em; margin-top: 6px; }
 
-/* Квадратный блок 2×2 в правой части шапки */
-.fx-square {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    width: 140px;
-    height: 140px;
-    gap: 6px;
+/* Правый блок в одну линию, опущен вниз */
+.fx-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 20px;
 }
-.fx-square .fx-card {
+.fx-row .fx-card {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: 2px;
-    padding: 8px;
+    padding: 8px 12px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 6px;
+    min-width: 70px;
 }
-.fx-square .fx-pair { font-size: 0.7em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
-.fx-square .fx-value { font-size: 1.1em; font-weight: 600; color: var(--text-primary); }
-.fx-square select, .fx-square .theme-btn {
-    padding: 6px;
-    font-size: 0.85em;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-.fx-square select:hover, .fx-square .theme-btn:hover { border-color: var(--accent); }
+.fx-row .fx-pair { font-size: 0.7em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+.fx-row .fx-value { font-size: 1em; font-weight: 600; color: var(--text-primary); }
 
 /* Кастомная стрелка селектора */
 #currencySelect {
@@ -94,8 +82,16 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     background-repeat: no-repeat;
     background-position: right 8px center;
     background-size: 12px;
-    padding-right: 24px;
+    padding: 8px 24px 8px 12px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: all 0.2s ease;
 }
+#currencySelect:hover { border-color: var(--accent); }
 
 /* Навигация — прижата к логотипу */
 .main-nav { display: flex; justify-content: center; gap: 8px; margin-top: 4px; padding: 0 24px; }
@@ -351,7 +347,7 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
 @media (max-width: 768px) {
     .leaders-section { grid-template-columns: 1fr; }
     .header-inner { grid-template-columns: auto 1fr auto; align-items: center; }
-    .fx-square { display: none; }
+    .fx-row { display: none; }
     .brand { gap: 10px; }
     .radar-logo { width: 48px; height: 48px; }
     header h1 { font-size: 2em; }
