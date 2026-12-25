@@ -1,10 +1,3 @@
-/* CoinRadar script.js final
-   Markets: CoinGecko -> Coinlore (sticky)
-   Details: CoinGecko (id auto-resolve) -> minimal from row
-   Charts: CoinGecko -> Binance -> CryptoCompare (sticky)
-   Watchlist by symbol + refetch, load-more, global search, sparkline cache,
-   news via 3 proxies, null-safe formatters */
-
 var currentData = [];
 var leadersBase = [];
 var watchExtra = [];
