@@ -349,7 +349,7 @@ async function fetchCryptoData() {
         retryCount++;
         if (retryCount <= 3) setTimeout(fetchCryptoData, retryCount * 3000);
         else document.getElementById('cryptoList').innerHTML =
-            '<tr><td colspan="8" class="loading">Не удалось загрузить данные. Попробуйте позже.</td></tr>';
+            '<tr><td colspan="7" class="loading">Не удалось загрузить данные. Попробуйте позже.</td></tr>';
     }
 }
 async function loadMore() {
@@ -557,7 +557,7 @@ function displayCryptoData() {
         });
     }
     if (sortCol >= 0) {
-        var keys = ['market_cap_rank', 'name', 'current_price', 'price_change_percentage_24h',
+        var keys = ['name', 'current_price', 'price_change_percentage_24h',
             'price_change_percentage_7d_in_currency', null, 'market_cap', null];
         var key = keys[sortCol];
         if (key) {
@@ -575,12 +575,12 @@ function displayCryptoData() {
     filtered.forEach(function (crypto) {
         var row = tbody.insertRow();
         if (crypto.flash) row.classList.add(crypto.flash === 'up' ? 'flash-up' : 'flash-down');
-        row.insertCell().textContent = crypto.market_cap_rank || '-';
         var nameCell = row.insertCell();
         nameCell.className = 'crypto-name';
         var letter = (crypto.symbol || '?').toUpperCase()[0];
         var bg = colorForSymbol(crypto.symbol);
         nameCell.innerHTML =
+            '<div class="crypto-rank">' + (crypto.market_cap_rank || '-') + '</div>' +
             '<div class="crypto-icon" style="background:' + bg + ';" id="icon-' + crypto.id + '">' + letter + '</div>' +
             '<span><strong>' + crypto.name + '</strong> <span style="color: var(--text-secondary);">' + crypto.symbol.toUpperCase() + '</span></span>';
         if (crypto.image) {
