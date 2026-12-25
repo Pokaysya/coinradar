@@ -38,14 +38,7 @@ body {
 .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 
 header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 20px 0; }
-.header-inner { 
-    display: grid; 
-    grid-template-columns: 1fr auto 1fr; 
-    align-items: center; 
-    max-width: 1280px; 
-    margin: 0 auto; 
-    padding: 0 24px;
-}
+.header-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 .header-left { justify-self: start; }
 .header-right { justify-self: end; }
 .brand { justify-self: center; display: flex; align-items: center; gap: 14px; text-decoration: none; }
@@ -59,15 +52,7 @@ header { background: var(--bg-secondary); border-bottom: 1px solid var(--border)
 header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
 .subtitle { text-align: center; color: var(--text-secondary); font-size: 0.95em; margin-top: 8px; }
 
-/* Единый стиль для всех элементов в правой части шапки */
-.header-controls {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-top: 16px;
-}
-
-/* Общий стиль для всех 4 элементов */
+.header-controls { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
 .header-controls > * {
     display: flex;
     flex-direction: column;
@@ -80,31 +65,11 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     min-width: 70px;
     transition: all 0.2s ease;
 }
+.header-controls > *:hover { border-color: var(--accent); }
+.header-controls .fx-card { gap: 2px; cursor: default; }
+.header-controls .fx-pair { font-size: 0.7em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+.header-controls .fx-value { font-size: 1em; font-weight: 600; color: var(--text-primary); }
 
-.header-controls > *:hover {
-    border-color: var(--accent);
-}
-
-/* Специфичные стили для fx-card */
-.header-controls .fx-card {
-    gap: 2px;
-    cursor: default;
-}
-
-.header-controls .fx-pair { 
-    font-size: 0.7em; 
-    color: var(--text-secondary); 
-    text-transform: uppercase; 
-    letter-spacing: 0.5px; 
-}
-
-.header-controls .fx-value { 
-    font-size: 1em; 
-    font-weight: 600; 
-    color: var(--text-primary); 
-}
-
-/* Селектор валюты */
 #currencySelect {
     appearance: none;
     -webkit-appearance: none;
@@ -122,11 +87,6 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     min-width: 70px;
 }
 
-#currencySelect:hover { 
-    border-color: var(--accent); 
-}
-
-/* Кнопка темы */
 .theme-btn {
     padding: 8px 12px;
     background: var(--bg-card);
@@ -136,10 +96,6 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     cursor: pointer;
     min-width: 70px;
     transition: all 0.2s ease;
-}
-
-.theme-btn:hover { 
-    border-color: var(--accent); 
 }
 
 .main-nav { display: flex; justify-content: center; gap: 8px; margin-top: 12px; padding: 0 24px; }
