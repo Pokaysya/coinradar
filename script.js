@@ -1,8 +1,9 @@
-/* CoinRadar script.js (clean, cors-safe)
+/* CoinRadar script.js final
    Markets: CoinGecko -> Coinlore (sticky)
    Details: CoinGecko (id auto-resolve) -> minimal from row
    Charts: CoinGecko -> Binance -> CryptoCompare (sticky)
-   Watchlist by symbol, load-more, global search, sparkline cache, news with 3 proxies */
+   Watchlist by symbol + refetch, load-more, global search, sparkline cache,
+   news via 3 proxies, null-safe formatters */
 
 var currentData = [];
 var leadersBase = [];
@@ -116,12 +117,13 @@ function renderFx() {
 }
 
 function formatPrice(price) {
+    if (price === null || price === undefined || isNaN(price)) return '-';
     var sym = currencySymbols[currentCurrency];
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return sym + price.toFixed(6);
 }
 function formatChange(change) {
-    if (change === null || change === undefined) return '0.00%';
+    if (change === null || change === undefined || isNaN(change)) return '0.00%';
     return (change >= 0 ? '+' : '') + change.toFixed(2) + '%';
 }
 function formatMarketCap(marketCap) {
@@ -586,15 +588,14 @@ function displayCryptoData() {
         var spark = crypto.sparkline_in_7d && crypto.sparkline_in_7d.price;
         row.insertCell().innerHTML = makeSparkline(spark);
         row.insertCell().textContent = formatMarketCap(crypto.market_cap);
-        row.insertCell().innerHTML = '<button class="watchlist-star" data-id="' + crypto.id + '">' + (isWatched(crypto) ? '⭐' : '☆') + '</button>';
+        var starCell = row.insertCell();
+        starCell.innerHTML = '<button class="watchlist-star" data-id="' + crypto.id + '">' + (isWatched(crypto) ? '⭐' : '☆') + '</button>';
+        starCell.firstChild.addEventListener('click', function (e) {
+            e.stopPropagation();
+            toggleWatchlistById(crypto.id);
+        });
         row.addEventListener('click', function (e) {
             if (!e.target.classList.contains('watchlist-star')) openCoinPage(crypto.id);
-        });
-    });
-    document.querySelectorAll('.watchlist-star').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            toggleWatchlistById(btn.dataset.id);
         });
     });
     attachSparklineTooltips();
