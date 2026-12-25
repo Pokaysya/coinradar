@@ -1,9 +1,4 @@
-/* CoinRadar script.js (clean, cors-safe)
-   Markets: CoinGecko -> Coinlore (sticky)
-   Details: CoinGecko (id auto-resolve) -> minimal from row
-   Charts: CoinGecko -> Binance -> CryptoCompare (sticky)
-   Watchlist by symbol + refetch, load-more, global search, sparkline cache,
-   news via 3 proxies, null-safe formatters */
+/* CoinRadar script.js final - с автодозагрузкой избранного */
 
 var currentData = [];
 var leadersBase = [];
@@ -350,6 +345,10 @@ async function fetchCryptoData() {
         var data = await fetchPageWithFallback(1);
         applyMarkets(data, true);
         try { localStorage.setItem(MARKETS_CACHE_KEY, JSON.stringify({ ts: Date.now(), currency: currentCurrency, source: marketSource, data: currentData })); } catch (e) { }
+        // АВТОМАТИЧЕСКИ догружаем избранные монеты, если режим включен
+        if (showWatchlistOnly) {
+            await ensureWatchlistData();
+        }
     } catch (e) {
         retryCount++;
         if (retryCount <= 3) setTimeout(fetchCryptoData, retryCount * 3000);
@@ -509,21 +508,42 @@ async function ensureWatchlistData() {
         if (syms.indexOf(key) === -1) syms.push(key);
     });
     if (!syms.length) { displayCryptoData(); return; }
-    syms = syms.slice(0, 10);
+    syms = syms.slice(0, 20);
     var ids = [];
     for (var i = 0; i < syms.length; i++) {
         var gid = await findCoinGeckoId(syms[i]);
         if (gid && ids.indexOf(gid) === -1) ids.push(gid);
     }
-    if (!ids.length) { displayCryptoData(); return; }
     var rows = [];
-    try {
-        var m = await fetchWithRetry(
-            'https://api.coingecko.com/api/v3/coins/markets?vs_currency=' + currentCurrency +
-            '&ids=' + ids.join(',') + '&sparkline=true&price_change_percentage=24h,7d');
-        rememberSpark(m);
-        rows = m.map(attachSpark);
-    } catch (e) { rows = []; }
+    if (ids.length) {
+        try {
+            var m = await fetchWithRetry(
+                'https://api.coingecko.com/api/v3/coins/markets?vs_currency=' + currentCurrency +
+                '&ids=' + ids.join(',') + '&sparkline=true&price_change_percentage=24h,7d');
+            rememberSpark(m);
+            rows = m.map(attachSpark);
+        } catch (e) { rows = []; }
+    }
+    // FALLBACK: если CoinGecko недоступен, создаём минимальные карточки из кэша
+    if (!rows.length && syms.length) {
+        syms.forEach(function (sym) {
+            var cached = sparkCache[sym.toLowerCase()];
+            if (cached) {
+                rows.push({
+                    id: 'watchlist-' + sym,
+                    symbol: sym,
+                    name: sym,
+                    market_cap_rank: null,
+                    current_price: null,
+                    price_change_percentage_24h: null,
+                    price_change_percentage_7d_in_currency: null,
+                    market_cap: null,
+                    image: cached.image || iconUrl(sym),
+                    sparkline_in_7d: cached.spark ? { price: cached.spark } : null
+                });
+            }
+        });
+    }
     watchExtra = rows;
     rememberIds(rows);
     displayCryptoData();
@@ -984,7 +1004,6 @@ document.getElementById('currencySelect').addEventListener('change', function (e
     currentCurrency = e.target.value;
     searchMode = false; searchResults = []; setBanner('');
     fetchCryptoData();
-    if (showWatchlistOnly) ensureWatchlistData();
 });
 document.getElementById('watchlistToggle').addEventListener('click', function () {
     showWatchlistOnly = !showWatchlistOnly;
