@@ -71,6 +71,7 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     margin-top: 12px;
 }
 .header-controls .fx-card,
+.header-controls #currencySelect,
 .header-controls .theme-btn {
     display: flex;
     flex-direction: column;
@@ -96,8 +97,6 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
     appearance: none;
     -webkit-appearance: none;
     display: block;
-    width: 84px;
-    height: 44px;
     padding: 4px 24px 4px 8px;
     text-align: center;
     text-align-last: center;
@@ -145,7 +144,7 @@ main { padding: 28px 0; }
     font-weight: 600; color: #fff; font-size: 0.75em;
 }
 .leader-name { font-weight: 500; flex: 1; }
-.leader-change { font-weight: 600; font-size: 0.95em; }
+.leader-change { font-weight: 600; font-size: 0.95em; white-space: nowrap; }
 .search-box { display: flex; gap: 12px; margin-bottom: 20px; }
 .search-input-wrap { position: relative; flex: 1; min-width: 0; }
 #searchInput {
@@ -179,7 +178,7 @@ th.sorted { color: var(--accent); }
 .sort-arrow { font-size: 0.8em; opacity: 0.4; transition: opacity 0.2s; flex-shrink: 0; }
 th.sorted .sort-arrow { opacity: 1; }
 td { padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 0.95em; }
-#cryptoTable th:nth-child(1), #cryptoTable td:nth-child(1) { width: 60px; text-align: center; }
+#cryptoTable th:nth-child(1), #cryptoTable td:nth-child(1) { width: 60px; text-align: center; white-space: nowrap; }
 #cryptoTable th:nth-child(2), #cryptoTable td:nth-child(2) { width: 200px; }
 #cryptoTable th:nth-child(3), #cryptoTable td:nth-child(3) { width: 120px; }
 #cryptoTable th:nth-child(4), #cryptoTable td:nth-child(4) { width: 90px; }
@@ -327,6 +326,8 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
     header h1 { font-size: 1.8em; }
     .main-nav { flex-wrap: wrap; }
     .nav-btn { padding: 6px 14px; font-size: 0.85em; }
+    .table-container { overflow-x: auto; }
+    #cryptoTable { min-width: 720px; }
     th, td { padding: 10px 12px; font-size: 0.85em; }
     .crypto-icon, .crypto-img { width: 28px; height: 28px; }
     .search-box { flex-direction: column; }

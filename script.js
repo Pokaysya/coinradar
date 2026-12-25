@@ -1,3 +1,10 @@
+/* CoinRadar script.js final
+   Markets: CoinGecko -> Coinlore (sticky)
+   Details: CoinGecko (id auto-resolve) -> minimal from row
+   Charts: CoinGecko -> Binance -> CryptoCompare (sticky)
+   Watchlist by symbol + refetch, load-more, global search, sparkline cache,
+   news via 3 proxies, null-safe formatters */
+
 var currentData = [];
 var leadersBase = [];
 var watchExtra = [];
@@ -160,7 +167,7 @@ var NETWORK_NAMES = {
     optimism: 'Optimism', avalanche: 'Avalanche', tron: 'Tron', fantom: 'Fantom',
     cardano: 'Cardano', ton: 'TON', toncoin: 'TON', aptos: 'Aptos', sui: 'Sui',
     xdai: 'Gnosis', harmony: 'Harmony', eth: 'Ethereum', bnb: 'BNB Chain',
-    pol: 'Polygon', avax: 'Avalanche', ftm: 'Fantom', ada: 'Cardano'
+    pol: 'Polygon', avax: 'Avalanche', ftm: 'Fantom', ada: 'Cardano', stellar: 'Stellar'
 };
 var EXPLORERS = {
     ethereum: { name: 'Etherscan', base: 'https://etherscan.io/token/' },
@@ -185,7 +192,8 @@ var EXPLORERS = {
     toncoin: { name: 'Tonviewer', base: 'https://tonviewer.com/' },
     aptos: { name: 'Aptos Explorer', base: 'https://explorer.aptoslabs.com/account/' },
     sui: { name: 'SuiScan', base: 'https://suiscan.xyz/mainnet/coin/' },
-    xdai: { name: 'Gnosisscan', base: 'https://gnosisscan.io/token/' }
+    xdai: { name: 'Gnosisscan', base: 'https://gnosisscan.io/token/' },
+    stellar: { name: 'StellarXLM', base: 'https://stellar.expert/explorer/public/asset/' }
 };
 function getContractInfo(details) {
     var platforms = details.platforms || {};
