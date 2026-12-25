@@ -59,28 +59,52 @@ header { background: var(--bg-secondary); border-bottom: 1px solid var(--border)
 header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
 .subtitle { text-align: center; color: var(--text-secondary); font-size: 0.95em; margin-top: 8px; }
 
-/* Контролы в правой части — в одну линию, опущены ниже */
+/* Единый стиль для всех элементов в правой части шапки */
 .header-controls {
     display: flex;
     gap: 8px;
     align-items: center;
     margin-top: 16px;
 }
-.header-controls .fx-card {
+
+/* Общий стиль для всех 4 элементов */
+.header-controls > * {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 2px;
     padding: 8px 12px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 6px;
     min-width: 70px;
+    transition: all 0.2s ease;
 }
-.header-controls .fx-pair { font-size: 0.7em; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
-.header-controls .fx-value { font-size: 1em; font-weight: 600; color: var(--text-primary); }
 
+.header-controls > *:hover {
+    border-color: var(--accent);
+}
+
+/* Специфичные стили для fx-card */
+.header-controls .fx-card {
+    gap: 2px;
+    cursor: default;
+}
+
+.header-controls .fx-pair { 
+    font-size: 0.7em; 
+    color: var(--text-secondary); 
+    text-transform: uppercase; 
+    letter-spacing: 0.5px; 
+}
+
+.header-controls .fx-value { 
+    font-size: 1em; 
+    font-weight: 600; 
+    color: var(--text-primary); 
+}
+
+/* Селектор валюты */
 #currencySelect {
     appearance: none;
     -webkit-appearance: none;
@@ -95,10 +119,14 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     color: var(--text-primary);
     font-size: 0.9em;
     cursor: pointer;
-    transition: all 0.2s ease;
+    min-width: 70px;
 }
-#currencySelect:hover { border-color: var(--accent); }
 
+#currencySelect:hover { 
+    border-color: var(--accent); 
+}
+
+/* Кнопка темы */
 .theme-btn {
     padding: 8px 12px;
     background: var(--bg-card);
@@ -106,9 +134,13 @@ header h1 { font-size: 3em; font-weight: 700; color: var(--accent); letter-spaci
     border-radius: 6px;
     font-size: 1.1em;
     cursor: pointer;
+    min-width: 70px;
     transition: all 0.2s ease;
 }
-.theme-btn:hover { border-color: var(--accent); }
+
+.theme-btn:hover { 
+    border-color: var(--accent); 
+}
 
 .main-nav { display: flex; justify-content: center; gap: 8px; margin-top: 12px; padding: 0 24px; }
 .nav-btn {

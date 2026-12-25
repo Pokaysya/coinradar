@@ -7,10 +7,10 @@ let sortCol = -1;
 let sortAsc = true;
 let retryCount = 0;
 let fxRates = null;
-
 let currentCoinId = null;
 let currentChartDays = 7;
 let chartPoints = [];
+let chartLoading = false;
 
 const currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 const globalTooltip = document.getElementById('tooltip');
@@ -31,16 +31,19 @@ function applyTheme(theme) {
         document.getElementById('themeToggle').textContent = '🌙';
     }
 }
+
 function initTheme() {
     const saved = localStorage.getItem('coinradar_theme');
     applyTheme(saved || 'light');
 }
+
 document.getElementById('themeToggle').addEventListener('click', () => {
     const isDark = document.body.classList.toggle('dark-theme');
     const newTheme = isDark ? 'dark' : 'light';
     localStorage.setItem('coinradar_theme', newTheme);
     document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
 });
+
 initTheme();
 
 function switchView(viewName) {
@@ -53,6 +56,7 @@ function switchView(viewName) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (viewName === 'news' && !newsLoaded) loadNews();
 }
+
 document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
@@ -99,10 +103,12 @@ function formatPrice(price) {
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return sym + price.toFixed(6);
 }
+
 function formatChange(change) {
     if (change === null || change === undefined) return '0.00%';
     return (change >= 0 ? '+' : '') + change.toFixed(2) + '%';
 }
+
 function formatMarketCap(marketCap) {
     if (!marketCap) return '-';
     const sym = currencySymbols[currentCurrency];
@@ -111,6 +117,7 @@ function formatMarketCap(marketCap) {
     if (marketCap >= 1e6) return sym + (marketCap / 1e6).toFixed(2) + 'M';
     return sym + marketCap.toLocaleString();
 }
+
 function colorForSymbol(symbol) {
     const colors = {
         btc: '#f7931a', eth: '#627eea', usdt: '#26a17b', usdc: '#2775ca',
@@ -122,13 +129,17 @@ function colorForSymbol(symbol) {
     };
     return colors[(symbol || '').toLowerCase()] || '#3b82f6';
 }
+
 function showGlobalTooltip(x, y, html) {
     globalTooltip.innerHTML = html;
     globalTooltip.style.display = 'block';
     globalTooltip.style.left = x + 'px';
     globalTooltip.style.top = y + 'px';
 }
-function hideGlobalTooltip() { globalTooltip.style.display = 'none'; }
+
+function hideGlobalTooltip() { 
+    globalTooltip.style.display = 'none'; 
+}
 
 function getDescription(details) {
     if (details.description && details.description.ru && details.description.ru.trim()) {
@@ -146,6 +157,7 @@ const NETWORK_NAMES = {
     cardano: 'Cardano', ton: 'TON', toncoin: 'TON', aptos: 'Aptos', sui: 'Sui',
     xdai: 'Gnosis', harmony: 'Harmony'
 };
+
 const EXPLORERS = {
     ethereum: { name: 'Etherscan', base: 'https://etherscan.io/token/' },
     'binance-smart-chain': { name: 'BscScan', base: 'https://bscscan.com/token/' },
@@ -165,12 +177,17 @@ const EXPLORERS = {
     sui: { name: 'SuiScan', base: 'https://suiscan.xyz/mainnet/coin/' },
     xdai: { name: 'Gnosisscan', base: 'https://gnosisscan.io/token/' }
 };
+
 function getContractInfo(details) {
     const platforms = details.platforms || {};
     let net = null, addr = null;
     for (const key of Object.keys(platforms)) {
         const val = platforms[key];
-        if (val && typeof val === 'string' && val.trim()) { net = key; addr = val.trim(); break; }
+        if (val && typeof val === 'string' && val.trim()) { 
+            net = key; 
+            addr = val.trim(); 
+            break; 
+        }
     }
     if (!net) return null;
     const exp = EXPLORERS[net];
@@ -181,10 +198,12 @@ function getContractInfo(details) {
         explorerUrl: exp ? exp.base + addr : null
     };
 }
+
 function shortAddr(a) {
     if (a.length <= 16) return a;
     return a.slice(0, 10) + '…' + a.slice(-6);
 }
+
 function copyContract(el) {
     const full = el.dataset.full;
     const done = () => showToast('✓ Скопировано');
@@ -192,11 +211,18 @@ function copyContract(el) {
         navigator.clipboard.writeText(full).then(done).catch(() => fallbackCopy(full, done));
     } else fallbackCopy(full, done);
 }
+
 function fallbackCopy(text, done) {
     const ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); done(); } catch (e) {}
+    ta.value = text; 
+    ta.style.position = 'fixed'; 
+    ta.style.opacity = '0';
+    document.body.appendChild(ta); 
+    ta.select();
+    try { 
+        document.execCommand('copy'); 
+        done(); 
+    } catch (e) {}
     document.body.removeChild(ta);
 }
 
@@ -205,7 +231,10 @@ async function fetchWithRetry(url, retries = 3, delay = 2000) {
         try {
             const response = await fetch(url);
             if (response.status === 429) {
-                if (i < retries - 1) { await new Promise(r => setTimeout(r, delay * (i + 1))); continue; }
+                if (i < retries - 1) { 
+                    await new Promise(r => setTimeout(r, delay * (i + 1))); 
+                    continue; 
+                }
                 throw new Error('Превышен лимит запросов');
             }
             if (!response.ok) throw new Error('Ошибка сети');
@@ -265,7 +294,10 @@ function displayCryptoData() {
                 let va = a[key], vb = b[key];
                 if (va === null || va === undefined) return 1;
                 if (vb === null || vb === undefined) return -1;
-                if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+                if (typeof va === 'string') { 
+                    va = va.toLowerCase(); 
+                    vb = vb.toLowerCase(); 
+                }
                 if (va < vb) return sortAsc ? -1 : 1;
                 if (va > vb) return sortAsc ? 1 : -1;
                 return 0;
@@ -280,10 +312,7 @@ function displayCryptoData() {
         nameCell.className = 'crypto-name';
         const letter = (crypto.symbol || '?').toUpperCase()[0];
         const bg = colorForSymbol(crypto.symbol);
-        nameCell.innerHTML = `
-            <div class="crypto-icon" style="background:${bg};" id="icon-${crypto.id}">${letter}</div>
-            <span><strong>${crypto.name}</strong> <span style="color: var(--text-secondary);">${crypto.symbol.toUpperCase()}</span></span>
-        `;
+        nameCell.innerHTML = `<div class="crypto-icon" style="background:${bg};" id="icon-${crypto.id}">${letter}</div><span><strong>${crypto.name}</strong> <span style="color: var(--text-secondary);">${crypto.symbol.toUpperCase()}</span></span>`;
         if (crypto.image) {
             const img = new Image();
             img.referrerPolicy = 'no-referrer';
@@ -312,7 +341,10 @@ function displayCryptoData() {
         });
     });
     document.querySelectorAll('.watchlist-star').forEach(btn => {
-        btn.addEventListener('click', (e) => { e.stopPropagation(); toggleWatchlist(btn.dataset.id); });
+        btn.addEventListener('click', (e) => { 
+            e.stopPropagation(); 
+            toggleWatchlist(btn.dataset.id); 
+        });
     });
     attachSparklineTooltips();
     updateSortArrows();
@@ -342,10 +374,9 @@ function makeSparkline(prices) {
     const color = isUp ? 'var(--positive)' : 'var(--negative)';
     let path = `M 0 ${height - ((prices[0] - min) / range) * height}`;
     for (let i = 1; i < prices.length; i++) {
-        path += ` L ${i * step} ${height - ((prices[i] - min) / range) * height}`;
+        path += `L ${i * step} ${height - ((prices[i] - min) / range) * height}`;
     }
-    return `<svg class="sparkline" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" data-prices="${JSON.stringify(prices)}">
-        <path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
+    return `<svg class="sparkline" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" data-prices="${JSON.stringify(prices)}"><path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
 }
 
 function attachSparklineTooltips() {
@@ -353,7 +384,11 @@ function attachSparklineTooltips() {
         if (svg._bound) return;
         svg._bound = true;
         let prices;
-        try { prices = JSON.parse(svg.dataset.prices); } catch (e) { return; }
+        try { 
+            prices = JSON.parse(svg.dataset.prices); 
+        } catch (e) { 
+            return; 
+        }
         if (!prices || !prices.length) return;
         svg.addEventListener('mousemove', (e) => {
             const r = svg.getBoundingClientRect();
@@ -373,13 +408,7 @@ function displayLeaders() {
     const render = (arr, cls, sign) => arr.map(c => {
         const letter = (c.symbol || '?').toUpperCase()[0];
         const bg = colorForSymbol(c.symbol);
-        return `
-        <div class="leader-item" onclick="openCoinPage('${c.id}')">
-            <img class="leader-icon" src="${c.image}" alt="${c.name}" referrerpolicy="no-referrer"
-                 onerror="this.outerHTML='<div class=\\'leader-icon-fallback\\' style=\\'background:${bg}\\'>${letter}</div>'">
-            <span class="leader-name">${c.name} (${c.symbol.toUpperCase()})</span>
-            <span class="leader-change ${cls}">${sign}${c.price_change_percentage_24h.toFixed(2)}%</span>
-        </div>`;
+        return `<div class="leader-item" onclick="openCoinPage('${c.id}')"><img class="leader-icon" src="${c.image}" alt="${c.name}" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=\\'leader-icon-fallback\\' style=\\'background:${bg}\\'>${letter}</div>'"><span class="leader-name">${c.name} (${c.symbol.toUpperCase()})</span><span class="leader-change ${cls}">${sign}${c.price_change_percentage_24h.toFixed(2)}%</span></div>`;
     }).join('');
     document.getElementById('topGainers').innerHTML = render(gainers, 'positive', '+');
     document.getElementById('topLosers').innerHTML = render(losers, 'negative', '');
@@ -387,7 +416,8 @@ function displayLeaders() {
 
 function toggleWatchlist(id) {
     const idx = watchlist.indexOf(id);
-    if (idx > -1) watchlist.splice(idx, 1); else watchlist.push(id);
+    if (idx > -1) watchlist.splice(idx, 1); 
+    else watchlist.push(id);
     localStorage.setItem('coinradar_watchlist', JSON.stringify(watchlist));
     displayCryptoData();
 }
@@ -395,6 +425,7 @@ function toggleWatchlist(id) {
 async function openCoinPage(id) {
     currentCoinId = id;
     currentChartDays = 7;
+    chartLoading = false;
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'block';
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
@@ -412,7 +443,6 @@ function renderCoinPage(details, descText) {
     const md = details.market_data;
     const contract = getContractInfo(details);
     const twitter = details.links && details.links.twitter_screen_name;
-
     const contractHtml = contract ? `
         <div class="contract-chip">
             <span class="contract-net">Контракт · <b>${contract.network}</b></span>
@@ -420,11 +450,10 @@ function renderCoinPage(details, descText) {
             ${contract.explorerUrl ? `<a class="contract-exp" href="${contract.explorerUrl}" target="_blank" rel="noopener">🔗 ${contract.explorerName}</a>` : ''}
         </div>` : `
         <div class="contract-none">Нативный токен — не имеет адреса контракта</div>`;
-
+    
     document.getElementById('coinContent').innerHTML = `
         <div class="coin-header">
-            <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer"
-                 onerror="this.style.display='none'">
+            <img src="${details.image.large}" alt="${details.name}" referrerpolicy="no-referrer" onerror="this.style.display='none'">
             <div>
                 <h2>${details.name} <span class="symbol">${details.symbol.toUpperCase()}</span></h2>
                 <p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #${details.market_cap_rank}</p>
@@ -460,6 +489,7 @@ function renderCoinPage(details, descText) {
 
     document.querySelectorAll('.period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+            if (chartLoading) return;
             document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             const days = parseInt(btn.dataset.days);
@@ -500,7 +530,6 @@ function drawChart(points) {
     
     ctx.clearRect(0, 0, width, height);
     
-    // Сетка и подписи цен
     const gridLines = 5;
     ctx.font = '11px -apple-system, sans-serif';
     ctx.textAlign = 'right';
@@ -526,7 +555,6 @@ function drawChart(points) {
         ctx.fillText(label, padding.left - 10, y);
     }
     
-    // Подписи дат
     const dateLabels = 6;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -553,11 +581,9 @@ function drawChart(points) {
         ctx.fillText(label, x, height - padding.bottom + 10);
     }
     
-    // График
     const getX = (i) => padding.left + (chartWidth * i / (points.length - 1));
     const getY = (price) => padding.top + chartHeight - (chartHeight * (price - minPrice) / priceRange);
     
-    // Заливка
     const gradient = ctx.createLinearGradient(0, padding.top, 0, height - padding.bottom);
     if (isUp) {
         gradient.addColorStop(0, 'rgba(16, 185, 129, 0.2)');
@@ -577,7 +603,6 @@ function drawChart(points) {
     ctx.fillStyle = gradient;
     ctx.fill();
     
-    // Линия
     ctx.beginPath();
     ctx.moveTo(getX(0), getY(prices[0]));
     for (let i = 1; i < points.length; i++) {
@@ -589,7 +614,6 @@ function drawChart(points) {
     ctx.lineCap = 'round';
     ctx.stroke();
     
-    // Сохраняем данные для тултипа
     canvas._chartData = { points, padding, chartWidth, chartHeight, minPrice, priceRange };
 }
 
@@ -597,7 +621,6 @@ function setupChartTooltip() {
     const canvas = document.getElementById('coinChart');
     if (!canvas || !canvas._chartData) return;
     
-    // Удаляем старые элементы
     const container = canvas.parentElement;
     container.querySelectorAll('.chart-crosshair, .chart-tooltip').forEach(el => el.remove());
     
@@ -658,18 +681,26 @@ function setupChartTooltip() {
 }
 
 async function loadChart(id, days) {
+    if (chartLoading) return;
+    chartLoading = true;
+    
     const canvas = document.getElementById('coinChart');
-    if (!canvas) return;
+    if (!canvas) {
+        chartLoading = false;
+        return;
+    }
     
     const container = canvas.parentElement;
-    container.querySelectorAll('.chart-error').forEach(el => el.remove());
+    
+    // Удаляем ВСЕ старые элементы
+    container.querySelectorAll('.chart-error, .chart-crosshair, .chart-tooltip').forEach(el => el.remove());
+    
     canvas.style.display = 'block';
     
     try {
         const data = await fetchWithRetry(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=${currentCurrency}&days=${days}`);
         let points = data.prices;
         
-        // Прореживание для больших массивов
         if (points.length > 500) {
             const step = Math.ceil(points.length / 500);
             points = points.filter((_, i) => i % step === 0);
@@ -681,6 +712,10 @@ async function loadChart(id, days) {
     } catch (e) {
         console.error('Ошибка графика:', e);
         canvas.style.display = 'none';
+        
+        // Удаляем старые ошибки перед добавлением новой
+        container.querySelectorAll('.chart-error').forEach(el => el.remove());
+        
         const errDiv = document.createElement('div');
         errDiv.className = 'chart-error';
         if (e.message && e.message.includes('лимит')) {
@@ -689,6 +724,8 @@ async function loadChart(id, days) {
             errDiv.textContent = '⚠️ График недоступен. Попробуйте другой период.';
         }
         container.appendChild(errDiv);
+    } finally {
+        chartLoading = false;
     }
 }
 
@@ -700,7 +737,11 @@ function closeCoinPage() {
 
 document.querySelectorAll('#cryptoTable th[data-col]').forEach((th, i) => {
     th.addEventListener('click', () => {
-        if (sortCol === i) sortAsc = !sortAsc; else { sortCol = i; sortAsc = true; }
+        if (sortCol === i) sortAsc = !sortAsc; 
+        else { 
+            sortCol = i; 
+            sortAsc = true; 
+        }
         displayCryptoData();
     });
 });
@@ -718,12 +759,17 @@ clearBtn.addEventListener('click', () => {
     searchInput.focus();
 });
 
-document.getElementById('currencySelect').addEventListener('change', (e) => { currentCurrency = e.target.value; fetchCryptoData(); });
+document.getElementById('currencySelect').addEventListener('change', (e) => { 
+    currentCurrency = e.target.value; 
+    fetchCryptoData(); 
+});
+
 document.getElementById('watchlistToggle').addEventListener('click', () => {
     showWatchlistOnly = !showWatchlistOnly;
     document.getElementById('watchlistToggle').classList.toggle('active');
     displayCryptoData();
 });
+
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 
 fetchCryptoData();
@@ -757,15 +803,20 @@ async function loadNews() {
                 .then(data => {
                     if (data.status !== 'ok') throw new Error('RSS error');
                     return data.items.map(item => ({
-                        source: key, sourceName: src.name,
-                        title: item.title, link: item.link, pubDate: item.pubDate,
+                        source: key, 
+                        sourceName: src.name,
+                        title: item.title, 
+                        link: item.link, 
+                        pubDate: item.pubDate,
                         content: item.content || item.description || ''
                     }));
                 })
         )
     );
     allNewsItems = [];
-    results.forEach(r => { if (r.status === 'fulfilled' && Array.isArray(r.value)) allNewsItems.push(...r.value); });
+    results.forEach(r => { 
+        if (r.status === 'fulfilled' && Array.isArray(r.value)) allNewsItems.push(...r.value); 
+    });
     allNewsItems.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
     allNewsItems.forEach((n, i) => n.uid = i);
     localStorage.setItem(RSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: allNewsItems }));
@@ -788,16 +839,7 @@ function renderNews() {
     container.innerHTML = allNewsItems.map(n => {
         const date = new Date(n.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         const excerpt = stripHtml(n.content).slice(0, 150);
-        return `
-        <div class="news-card" onclick="openArticle(${n.uid})">
-            <span class="news-source">${n.sourceName}</span>
-            <div class="news-title">${n.title}</div>
-            <div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '…' : ''}</div>
-            <div class="news-meta">
-                <span class="news-date">${date}</span>
-                <span class="news-read-more">Читать →</span>
-            </div>
-        </div>`;
+        return `<div class="news-card" onclick="openArticle(${n.uid})"><span class="news-source">${n.sourceName}</span><div class="news-title">${n.title}</div><div class="news-excerpt">${excerpt}${excerpt.length >= 150 ? '…' : ''}</div><div class="news-meta"><span class="news-date">${date}</span><span class="news-read-more">Читать →</span></div></div>`;
     }).join('');
 }
 
@@ -809,11 +851,7 @@ function openArticle(uid) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const container = document.getElementById('articleContent');
     const date = new Date(article.pubDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    container.innerHTML = `
-        <h1>${article.title}</h1>
-        <div class="post-meta-bar"><span>${article.sourceName}</span><span>${date}</span></div>
-        <div class="post-content">${article.content}</div>
-        <a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">Источник: ${article.sourceName} →</a>`;
+    container.innerHTML = `<h1>${article.title}</h1><div class="post-meta-bar"><span>${article.sourceName}</span><span>${date}</span></div><div class="post-content">${article.content}</div><a href="${article.link}" target="_blank" rel="noopener" class="news-source-link">Источник: ${article.sourceName} →</a>`;
 }
 
 document.getElementById('backToNews').addEventListener('click', () => switchView('news'));
