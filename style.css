@@ -231,7 +231,7 @@ tbody tr:hover { background: var(--border); }
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-.coin-details, .fx-details { background: var(--bg-card); padding: 24px; border-radius: 8px; border: 1px solid var(--border); }
+.coin-details { background: var(--bg-card); padding: 24px; border-radius: 8px; border: 1px solid var(--border); }
 .back-btn { padding: 10px 20px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); cursor: pointer; font-size: 0.95em; margin-bottom: 20px; transition: all 0.2s ease; }
 .back-btn:hover { border-color: var(--accent); color: var(--accent); }
 .coin-header, .fx-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
