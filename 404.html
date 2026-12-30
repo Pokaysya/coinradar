@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <title>CoinRadar</title>
 <script>
-var path = location.pathname.slice(1);
-if (path) {
-  location.replace('/' + path);
+var path = location.pathname.replace(/^\//, '').replace(/\/$/, '');
+if (path === 'usd-rub' || path === 'eur-rub') {
+  location.replace('/?fx=' + path);
+} else if (path) {
+  location.replace('/?coin=' + encodeURIComponent(path));
 } else {
   location.replace('/');
 }
