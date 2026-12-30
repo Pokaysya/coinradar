@@ -328,6 +328,19 @@ tbody tr:hover { background: var(--border); }
 .seo-block details { margin-bottom: 8px; }
 .seo-block summary { cursor: pointer; color: var(--text-primary); font-weight: 600; }
 footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; color: var(--text-secondary); margin-top: 40px; border-top: 1px solid var(--border); font-size: 0.9em; }
+.coin-header-img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.coin-header-fallback {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 600; color: #fff; font-size: 1.4em; flex-shrink: 0;
+}
+.chart-dot {
+    position: absolute; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #fff;
+    transform: translate(-50%, -50%); pointer-events: none;
+    opacity: 0; transition: opacity 0.15s; z-index: 6;
+    box-shadow: 0 0 0 1px var(--accent);
+}
 @media (max-width: 768px) {
     .header-inner {
         display: flex;
