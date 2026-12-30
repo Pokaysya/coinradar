@@ -126,7 +126,7 @@ function formatTimeAgo(timestamp) {
 }
 function updateTimeHtml() {
     return dataTimestamp
-        ? '<div class="update-time" style="margin-top:10px;font-size:0.78em;color:var(--text-secondary);">' + formatTimeAgo(dataTimestamp) + '</div>'
+        ? '<div class="update-time">' + formatTimeAgo(dataTimestamp) + '</div>'
         : '';
 }
 
@@ -274,7 +274,10 @@ function displayCryptoData() {
             });
         }
     }
-    if (!showWatchlistOnly && !searchTerm) filtered = filtered.slice(0, visibleCount);
+    // ПАГИНАЦИЯ: режем до visibleCount только если нет поиска и не избранное
+    if (!showWatchlistOnly && !searchTerm) {
+        filtered = filtered.slice(0, visibleCount);
+    }
     filtered.forEach(function (crypto) {
         var row = tbody.insertRow();
         var nameCell = row.insertCell();
@@ -427,7 +430,15 @@ function initExtraUI() {
     wrap.id = 'loadMoreWrap'; wrap.className = 'load-more-wrap';
     var btn = document.createElement('button');
     btn.id = 'loadMoreBtn'; btn.className = 'load-more-btn'; btn.textContent = 'Показать ещё 100';
-    btn.addEventListener('click', function () { visibleCount += 100; displayCryptoData(); });
+    btn.addEventListener('click', function () {
+        visibleCount += 100;
+        displayCryptoData();
+        // Прокрутка к новой порции
+        var rows = document.querySelectorAll('#cryptoList tr');
+        if (rows.length > 100) {
+            rows[100].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
     wrap.appendChild(btn); mv.appendChild(wrap);
 }
 function updateLoadMore() {
@@ -801,6 +812,20 @@ function drawFxChart(points) {
     ctx.moveTo(getX(0), getY(prices[0]));
     for (var b = 1; b < points.length; b++) ctx.lineTo(getX(b), getY(prices[b]));
     ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+    
+    // Маркеры на каждой точке
+    for (var m = 0; m < points.length; m++) {
+        var mx = getX(m);
+        var my = getY(prices[m]);
+        ctx.beginPath();
+        ctx.arc(mx, my, 3, 0, Math.PI * 2);
+        ctx.fillStyle = lineColor;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+    
     canvas._chartData = { points: points, padding: padding, chartWidth: chartWidth, chartHeight: chartHeight, minPrice: minPrice, priceRange: priceRange };
 }
 
@@ -825,8 +850,18 @@ function setupFxChartTooltip() {
             crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
         }
         var ratio = (x - data.padding.left) / data.chartWidth;
-        var idx = Math.round(ratio * (data.points.length - 1));
-        idx = Math.max(0, Math.min(data.points.length - 1, idx));
+        var targetX = data.padding.left + (data.chartWidth * ratio);
+        var closestIdx = 0;
+        var minDist = Infinity;
+        for (var i = 0; i < data.points.length; i++) {
+            var px = data.padding.left + (data.chartWidth * i / (data.points.length - 1));
+            var dist = Math.abs(px - targetX);
+            if (dist < minDist) {
+                minDist = dist;
+                closestIdx = i;
+            }
+        }
+        var idx = closestIdx;
         var point = data.points[idx];
         var price = point[1], time = new Date(point[0]);
         var chartX = data.padding.left + (data.chartWidth * idx / (data.points.length - 1));
