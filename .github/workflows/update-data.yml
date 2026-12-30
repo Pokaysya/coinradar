@@ -11,15 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-      
       - name: Fetch and save data
         run: node scripts/fetch-data.js
-      
       - name: Commit and push
         run: |
           git config --global user.name 'github-actions[bot]'
