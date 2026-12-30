@@ -2,40 +2,33 @@ const fs = require('fs');
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' };
 
-function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function dmy(d) { return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); }
+function isoFromDmy(s) {
+  const p = s.split('.');
+  if (p.length !== 3) return null;
+  return p[2] + '-' + p[1] + '-' + p[0];
+}
 
-async function fetchYahoo(sym) {
-  const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
-  let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const url = 'https://' + hosts[attempt % 2] + '/v8/finance/chart/' + encodeURIComponent(sym) + '?range=1y&interval=1d';
-    try {
-      const res = await fetch(url, { headers: UA });
-      if (res.status === 429 || res.status === 401 || res.status === 403) {
-        lastErr = new Error(sym + ' blocked ' + res.status);
-        await sleep(2000 * (attempt + 1));
-        continue;
-      }
-      if (!res.ok) { lastErr = new Error(sym + ' http ' + res.status); await sleep(1000); continue; }
-      const json = await res.json();
-      const r = json.chart && json.chart.result && json.chart.result[0];
-      if (!r || !r.timestamp) { lastErr = new Error(sym + ' empty'); await sleep(1000); continue; }
-      const ts = r.timestamp;
-      const close = (r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [];
-      const out = [];
-      for (let i = 0; i < ts.length; i++) {
-        const c = close[i];
-        if (c === null || c === undefined || !isFinite(c)) continue;
-        out.push({ date: new Date(ts[i] * 1000).toISOString().slice(0, 10), rate: Math.round(c * 10000) / 10000 });
-      }
-      if (out.length) return out;
-      lastErr = new Error(sym + ' no rows');
-    } catch (e) {
-      lastErr = e;
-      await sleep(1500 * (attempt + 1));
-    }
+async function fetchCbr(code) {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(start.getDate() - 365);
+  const url = 'https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1=' + dmy(start) +
+    '&date_req2=' + dmy(end) + '&VAL_NM_RQ=' + code;
+  const res = await fetch(url, { headers: UA });
+  if (!res.ok) throw new Error(code + ' http ' + res.status);
+  const xml = await res.text();
+  const out = [];
+  const re = /<Record Date="([^"]+)">\s*<Value>([^<]+)<\/Value>/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const iso = isoFromDmy(m[1]);
+    const rate = parseFloat(m[2].replace(',', '.'));
+    if (iso && isFinite(rate)) out.push({ date: iso, rate: Math.round(rate * 10000) / 10000 });
   }
-  throw lastErr || new Error(sym + ' failed');
+  if (!out.length) throw new Error(code + ' no rows');
+  return out;
 }
 
 async function fetchCurrent() {
@@ -49,10 +42,10 @@ async function fetchCurrent() {
   };
 }
 
-function mergePoints(existing, incoming) {
+function mergePoints(a, b) {
   const map = {};
-  (existing || []).forEach(function (p) { if (p && p.date && isFinite(p.rate)) map[p.date] = p; });
-  (incoming || []).forEach(function (p) { if (p && p.date && isFinite(p.rate)) map[p.date] = p; });
+  (a || []).forEach(function (p) { if (p && p.date && isFinite(p.rate)) map[p.date] = p; });
+  (b || []).forEach(function (p) { if (p && p.date && isFinite(p.rate)) map[p.date] = p; });
   return Object.keys(map).sort().map(function (d) { return map[d]; });
 }
 
@@ -60,29 +53,23 @@ async function run() {
   let prev = { 'usd-rub': [], 'eur-rub': [] };
   try {
     if (fs.existsSync('fx-history.json')) prev = JSON.parse(fs.readFileSync('fx-history.json', 'utf8'));
-  } catch (e) { console.log('No existing history, starting fresh'); }
+  } catch (e) { console.log('No existing history'); }
 
-  let yahooUsd = [], yahooEur = [];
-  try { yahooUsd = await fetchYahoo('USDRUB=X'); console.log('Yahoo USD/RUB:', yahooUsd.length); }
-  catch (e) { console.log('Yahoo USD/RUB skipped:', e.message); }
-  try { yahooEur = await fetchYahoo('EURRUB=X'); console.log('Yahoo EUR/RUB:', yahooEur.length); }
-  catch (e) { console.log('Yahoo EUR/RUB skipped:', e.message); }
+  let usdHist = [], eurHist = [];
+  try { usdHist = await fetchCbr('R01235'); console.log('CBR USD/RUB:', usdHist.length); }
+  catch (e) { console.log('CBR USD/RUB failed:', e.message); }
+  try { eurHist = await fetchCbr('R01239'); console.log('CBR EUR/RUB:', eurHist.length); }
+  catch (e) { console.log('CBR EUR/RUB failed:', e.message); }
 
   let cur = null;
   try { cur = await fetchCurrent(); console.log('er-api current:', cur.usd_rub.rate, '/', cur.eur_rub.rate); }
-  catch (e) { console.log('er-api skipped:', e.message); }
+  catch (e) { console.log('er-api failed:', e.message); }
 
-  let usd = mergePoints(prev['usd-rub'], yahooUsd);
-  let eur = mergePoints(prev['eur-rub'], yahooEur);
-  if (cur) {
-    usd = mergePoints(usd, [cur.usd_rub]);
-    eur = mergePoints(eur, [cur.eur_rub]);
-  }
+  let usd = mergePoints(prev['usd-rub'], usdHist);
+  let eur = mergePoints(prev['eur-rub'], eurHist);
+  if (cur) { usd = mergePoints(usd, [cur.usd_rub]); eur = mergePoints(eur, [cur.eur_rub]); }
 
-  if (!usd.length && !eur.length) {
-    console.error('No data from any source, aborting');
-    process.exit(1);
-  }
+  if (!usd.length && !eur.length) { console.error('No data at all'); process.exit(1); }
 
   const out = { ts: Date.now(), 'usd-rub': usd, 'eur-rub': eur };
   fs.writeFileSync('fx-history.json', JSON.stringify(out, null, 2));
