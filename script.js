@@ -12,7 +12,7 @@ var currentCoinDays = 7;
 var chartLoading = false;
 var lastDetails = null;
 var dataTimestamp = null;
-var currentFxDays = 90;
+var currentFxDays = 7;
 var newsLoaded = false;
 var allNewsItems = [];
 
@@ -739,64 +739,6 @@ function setupChartTooltip() {
     canvas.addEventListener('mouseleave', function () { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
 }
 
-function closeCoinPage() {
-    history.pushState(null, '', '/');
-    showMain();
-}
-
-document.getElementById('backButton').addEventListener('click', closeCoinPage);
-document.getElementById('backToMarket').addEventListener('click', closeCoinPage);
-
-async function openFxPage(pair) {
-    currentFxDays = 90;
-    document.getElementById('mainView').style.display = 'none';
-    document.getElementById('coinView').style.display = 'none';
-    document.getElementById('fxView').style.display = 'block';
-    document.getElementById('fxContent').innerHTML = '<div class="loading">Загрузка истории курса...</div>';
-
-    var history = await fetchFxHistory();
-    if (!history || !history[pair] || history[pair].length < 2) {
-        document.getElementById('fxContent').innerHTML = '<div class="loading">История курса ещё не накоплена. Данные появятся после обновления воркфлоу.</div>';
-        return;
-    }
-    renderFxPage(pair, history[pair]);
-}
-
-function renderFxPage(pair, history) {
-    var data = history.slice(-currentFxDays);
-    var prices = data.map(function (d) { return d.rate; });
-    var currentRate = prices[prices.length - 1];
-    var firstRate = prices[0];
-    var change = firstRate ? ((currentRate - firstRate) / firstRate * 100) : 0;
-
-    document.getElementById('fxContent').innerHTML =
-        '<div class="fx-header">' +
-        '<h2>' + pair.toUpperCase().replace('-', '/') + '</h2>' +
-        '<span class="pair">Курс валют</span>' +
-        '</div>' +
-        '<div class="fx-stats">' +
-        '<div class="stat-card"><div class="stat-label">Текущий курс</div><div class="stat-value">' + currentRate.toFixed(2) + '</div></div>' +
-        '<div class="stat-card"><div class="stat-label">Изменение за ' + currentFxDays + ' дн</div><div class="stat-value ' + (change >= 0 ? 'positive' : 'negative') + '">' + (change >= 0 ? '+' : '') + change.toFixed(2) + '%</div></div>' +
-        '</div>' +
-        '<div class="chart-container"><h3>График курса</h3>' +
-        '<div class="chart-periods">' +
-        '<button class="period-btn' + (currentFxDays === 30 ? ' active' : '') + '" data-days="30">30д</button>' +
-        '<button class="period-btn' + (currentFxDays === 90 ? ' active' : '') + '" data-days="90">90д</button>' +
-        '</div><canvas id="fxChart"></canvas>' + updateTimeHtml() + '</div>';
-
-    document.querySelectorAll('#fxContent .period-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            document.querySelectorAll('#fxContent .period-btn').forEach(function (b) { b.classList.remove('active'); });
-            btn.classList.add('active');
-            currentFxDays = parseInt(btn.dataset.days, 10);
-            renderFxPage(pair, history);
-        });
-    });
-
-    var points = data.map(function (d) { return [new Date(d.date).getTime(), d.rate]; });
-    drawFxChart(points);
-}
-
 function drawFxChart(points) {
     var canvas = document.getElementById('fxChart');
     if (!canvas || !points || !points.length) return;
@@ -859,6 +801,107 @@ function drawFxChart(points) {
     ctx.moveTo(getX(0), getY(prices[0]));
     for (var b = 1; b < points.length; b++) ctx.lineTo(getX(b), getY(prices[b]));
     ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+    canvas._chartData = { points: points, padding: padding, chartWidth: chartWidth, chartHeight: chartHeight, minPrice: minPrice, priceRange: priceRange };
+}
+
+function setupFxChartTooltip() {
+    var canvas = document.getElementById('fxChart');
+    if (!canvas || !canvas._chartData) return;
+    if (canvas._fxTooltipBound) return;
+    canvas._fxTooltipBound = true;
+    var container = canvas.parentElement;
+    var crosshair = document.createElement('div');
+    crosshair.className = 'chart-crosshair';
+    container.appendChild(crosshair);
+    var tooltip = document.createElement('div');
+    tooltip.className = 'chart-tooltip';
+    container.appendChild(tooltip);
+    canvas.addEventListener('mousemove', function (e) {
+        var data = canvas._chartData;
+        if (!data) return;
+        var rect = canvas.getBoundingClientRect();
+        var x = e.clientX - rect.left, y = e.clientY - rect.top;
+        if (x < data.padding.left || x > rect.width - data.padding.right || y < data.padding.top || y > rect.height - data.padding.bottom) {
+            crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
+        }
+        var ratio = (x - data.padding.left) / data.chartWidth;
+        var idx = Math.round(ratio * (data.points.length - 1));
+        idx = Math.max(0, Math.min(data.points.length - 1, idx));
+        var point = data.points[idx];
+        var price = point[1], time = new Date(point[0]);
+        var chartX = data.padding.left + (data.chartWidth * idx / (data.points.length - 1));
+        var chartY = data.padding.top + data.chartHeight - (data.chartHeight * (price - data.minPrice) / data.priceRange);
+        crosshair.style.left = chartX + 'px'; crosshair.style.opacity = '1';
+        var dateStr = time.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+        tooltip.innerHTML = '<div class="tt-price">' + price.toFixed(2) + '</div><div class="tt-date">' + dateStr + '</div>';
+        tooltip.style.opacity = '1';
+        var ttLeft = chartX + 15;
+        if (ttLeft + tooltip.offsetWidth > rect.width) ttLeft = chartX - tooltip.offsetWidth - 15;
+        var ttTop = chartY - tooltip.offsetHeight - 10;
+        if (ttTop < 0) ttTop = chartY + 15;
+        tooltip.style.left = ttLeft + 'px'; tooltip.style.top = ttTop + 'px';
+    });
+    canvas.addEventListener('mouseleave', function () { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
+}
+
+function closeCoinPage() {
+    history.pushState(null, '', '/');
+    showMain();
+}
+
+document.getElementById('backButton').addEventListener('click', closeCoinPage);
+document.getElementById('backToMarket').addEventListener('click', closeCoinPage);
+
+async function openFxPage(pair) {
+    currentFxDays = 7;
+    document.getElementById('mainView').style.display = 'none';
+    document.getElementById('coinView').style.display = 'none';
+    document.getElementById('fxView').style.display = 'block';
+    document.getElementById('fxContent').innerHTML = '<div class="loading">Загрузка истории курса...</div>';
+
+    var history = await fetchFxHistory();
+    if (!history || !history[pair] || history[pair].length < 2) {
+        document.getElementById('fxContent').innerHTML = '<div class="loading">История курса ещё не накоплена. Данные появятся после обновления воркфлоу.</div>';
+        return;
+    }
+    renderFxPage(pair, history[pair]);
+}
+
+function renderFxPage(pair, history) {
+    var data = history.slice(-currentFxDays);
+    var prices = data.map(function (d) { return d.rate; });
+    var currentRate = prices[prices.length - 1];
+    var firstRate = prices[0];
+    var change = firstRate ? ((currentRate - firstRate) / firstRate * 100) : 0;
+
+    document.getElementById('fxContent').innerHTML =
+        '<div class="fx-header">' +
+        '<h2>' + pair.toUpperCase().replace('-', '/') + '</h2>' +
+        '<span class="pair">Курс валют</span>' +
+        '</div>' +
+        '<div class="fx-stats">' +
+        '<div class="stat-card"><div class="stat-label">Текущий курс</div><div class="stat-value">' + currentRate.toFixed(2) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">Изменение за ' + currentFxDays + ' дн</div><div class="stat-value ' + (change >= 0 ? 'positive' : 'negative') + '">' + (change >= 0 ? '+' : '') + change.toFixed(2) + '%</div></div>' +
+        '</div>' +
+        '<div class="chart-container"><h3>График курса</h3>' +
+        '<div class="chart-periods">' +
+        '<button class="period-btn' + (currentFxDays === 7 ? ' active' : '') + '" data-days="7">7д</button>' +
+        '<button class="period-btn' + (currentFxDays === 30 ? ' active' : '') + '" data-days="30">30д</button>' +
+        '<button class="period-btn' + (currentFxDays === 90 ? ' active' : '') + '" data-days="90">90д</button>' +
+        '</div><canvas id="fxChart"></canvas>' + updateTimeHtml() + '</div>';
+
+    document.querySelectorAll('#fxContent .period-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('#fxContent .period-btn').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            currentFxDays = parseInt(btn.dataset.days, 10);
+            renderFxPage(pair, history);
+        });
+    });
+
+    var points = data.map(function (d) { return [new Date(d.date).getTime(), d.rate]; });
+    drawFxChart(points);
+    setupFxChartTooltip();
 }
 
 function parseRssXml(xmlText) {
