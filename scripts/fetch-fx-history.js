@@ -19,12 +19,13 @@ async function fetchCbr(code) {
   const res = await fetch(url, { headers: UA });
   if (!res.ok) throw new Error(code + ' http ' + res.status);
   const xml = await res.text();
+  const dates = xml.match(/\d{2}\.\d{2}\.\d{4}/g) || [];
+  const vals = (xml.match(/<Value>([^<]+)<\/Value>/g) || []).map(function (s) { return s.replace(/<[^>]+>/g, ''); });
+  const n = Math.min(dates.length, vals.length);
   const out = [];
-  const re = /<Record Date="([^"]+)">\s*<Value>([^<]+)<\/Value>/g;
-  let m;
-  while ((m = re.exec(xml)) !== null) {
-    const iso = isoFromDmy(m[1]);
-    const rate = parseFloat(m[2].replace(',', '.'));
+  for (let i = 0; i < n; i++) {
+    const iso = isoFromDmy(dates[i]);
+    const rate = parseFloat(vals[i].replace(',', '.'));
     if (iso && isFinite(rate)) out.push({ date: iso, rate: Math.round(rate * 10000) / 10000 });
   }
   if (!out.length) throw new Error(code + ' no rows');
