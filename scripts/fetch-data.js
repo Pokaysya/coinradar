@@ -1,5 +1,7 @@
 const fs = require('fs');
 
+const ICON_BASE = 'https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/';
+
 async function run() {
   console.log('Fetching coin data...');
   let all = [];
@@ -34,7 +36,7 @@ async function run() {
       price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
       market_cap: c.market_cap,
       sparkline_in_7d: c.sparkline_in_7d,
-      image: c.image
+      image: ICON_BASE + String(c.symbol).toLowerCase() + '.png'
     }))
   };
 
