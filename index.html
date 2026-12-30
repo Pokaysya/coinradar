@@ -15,9 +15,7 @@
 <meta property="og:url" content="https://coinradar.ru/">
 <meta property="og:locale" content="ru_RU">
 <link rel="preconnect" href="https://api.coingecko.com">
-<link rel="preconnect" href="https://open.er-api.com">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
 {
@@ -40,8 +38,8 @@
 </a>
 <div class="header-right">
 <div class="header-controls">
-<div class="fx-card"><span class="fx-pair">USD/RUB</span><span class="fx-value" id="fxUsdRub">—</span></div>
-<div class="fx-card"><span class="fx-pair">EUR/RUB</span><span class="fx-value" id="fxEurRub">—</span></div>
+<a href="/usd-rub" class="fx-card"><span class="fx-pair">USD/RUB</span><span class="fx-value" id="fxUsdRub">—</span></a>
+<a href="/eur-rub" class="fx-card"><span class="fx-pair">EUR/RUB</span><span class="fx-value" id="fxEurRub">—</span></a>
 <select id="currencySelect" aria-label="Валюта отображения"><option value="usd">USD $</option><option value="eur">EUR €</option><option value="rub">RUB ₽</option></select>
 <button id="themeToggle" class="theme-btn" aria-label="Переключить тему">🌙</button>
 </div>
@@ -80,6 +78,10 @@
 <div id="coinView" class="coin-details" style="display:none;">
 <button id="backButton" class="back-btn">← Назад к списку</button>
 <div id="coinContent"></div>
+</div>
+<div id="fxView" class="fx-details" style="display:none;">
+<button id="backToMarket" class="back-btn">← Назад к рынку</button>
+<div id="fxContent"></div>
 </div>
 </section>
 <section id="view-news" class="view">
