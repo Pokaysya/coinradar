@@ -1,4 +1,4 @@
-console.log('CoinRadar script v7 loaded');
+console.log('CoinRadar script v8 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -648,14 +648,18 @@ function minMax(values) {
     return { min: min, max: max };
 }
 
-// Единый интерактив для ЛЮБОГО графика: крестик + точка + тултип,
-// позиционируются с учётом смещения canvas внутри контейнера
+// Единый интерактив для ЛЮБОГО графика.
+// Перед созданием оверлеев удаляет старые и снимает старые обработчики,
+// поэтому при переключении периодов не накапливаются крестики/тултипы.
 function attachChartInteraction(canvas, fmtPrice) {
     var data = canvas._chartData;
     if (!data) return;
-    if (canvas._ttBound) return;
-    canvas._ttBound = true;
     var container = canvas.parentElement;
+    container.querySelectorAll('.chart-crosshair, .chart-dot, .chart-tooltip').forEach(function (el) {
+        el.remove();
+    });
+    if (canvas._ttMove) canvas.removeEventListener('mousemove', canvas._ttMove);
+    if (canvas._ttLeave) canvas.removeEventListener('mouseleave', canvas._ttLeave);
     var crosshair = document.createElement('div');
     crosshair.className = 'chart-crosshair';
     var dot = document.createElement('div');
@@ -669,7 +673,7 @@ function attachChartInteraction(canvas, fmtPrice) {
     var oy = canvas.offsetTop;
     var span = data.points[data.points.length - 1][0] - data.points[0][0];
     var withTime = span < 48 * 3600 * 1000;
-    canvas.addEventListener('mousemove', function (e) {
+    var onMove = function (e) {
         var rect = canvas.getBoundingClientRect();
         var x = e.clientX - rect.left;
         var y = e.clientY - rect.top;
@@ -703,10 +707,14 @@ function attachChartInteraction(canvas, fmtPrice) {
         if (ttTop < oy) ttTop = oy + py + 15;
         tooltip.style.left = ttLeft + 'px';
         tooltip.style.top = ttTop + 'px';
-    });
-    canvas.addEventListener('mouseleave', function () {
+    };
+    var onLeave = function () {
         crosshair.style.opacity = '0'; dot.style.opacity = '0'; tooltip.style.opacity = '0';
-    });
+    };
+    canvas._ttMove = onMove;
+    canvas._ttLeave = onLeave;
+    canvas.addEventListener('mousemove', onMove);
+    canvas.addEventListener('mouseleave', onLeave);
 }
 
 function drawChart(points, fmtPrice) {
@@ -772,7 +780,6 @@ function drawChart(points, fmtPrice) {
     for (var b = 1; b < points.length; b++) ctx.lineTo(getX(b), getY(prices[b]));
     ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
     canvas._chartData = { points: points, padding: padding, chartWidth: chartWidth, chartHeight: chartHeight, minPrice: minPrice, priceRange: priceRange };
-    canvas._ttBound = false;
     attachChartInteraction(canvas, fmtPrice);
 }
 
@@ -850,7 +857,6 @@ function drawFxChart(points, fmtPrice) {
         ctx.stroke();
     }
     canvas._chartData = { points: points, padding: padding, chartWidth: chartWidth, chartHeight: chartHeight, minPrice: minPrice, priceRange: priceRange };
-    canvas._ttBound = false;
     attachChartInteraction(canvas, fmtPrice);
 }
 
