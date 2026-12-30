@@ -274,7 +274,6 @@ function displayCryptoData() {
             });
         }
     }
-    // ПАГИНАЦИЯ: режем до visibleCount только если нет поиска и не избранное
     if (!showWatchlistOnly && !searchTerm) {
         filtered = filtered.slice(0, visibleCount);
     }
@@ -433,11 +432,6 @@ function initExtraUI() {
     btn.addEventListener('click', function () {
         visibleCount += 100;
         displayCryptoData();
-        // Прокрутка к новой порции
-        var rows = document.querySelectorAll('#cryptoList tr');
-        if (rows.length > 100) {
-            rows[100].scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
     });
     wrap.appendChild(btn); mv.appendChild(wrap);
 }
@@ -813,7 +807,6 @@ function drawFxChart(points) {
     for (var b = 1; b < points.length; b++) ctx.lineTo(getX(b), getY(prices[b]));
     ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
     
-    // Маркеры на каждой точке
     for (var m = 0; m < points.length; m++) {
         var mx = getX(m);
         var my = getY(prices[m]);
@@ -849,22 +842,26 @@ function setupFxChartTooltip() {
         if (x < data.padding.left || x > rect.width - data.padding.right || y < data.padding.top || y > rect.height - data.padding.bottom) {
             crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
         }
-        var ratio = (x - data.padding.left) / data.chartWidth;
-        var targetX = data.padding.left + (data.chartWidth * ratio);
-        var closestIdx = 0;
-        var minDist = Infinity;
+        
+        var closestIdx = -1;
+        var minDist = 30;
         for (var i = 0; i < data.points.length; i++) {
             var px = data.padding.left + (data.chartWidth * i / (data.points.length - 1));
-            var dist = Math.abs(px - targetX);
+            var py = data.padding.top + data.chartHeight - (data.chartHeight * (data.points[i][1] - data.minPrice) / data.priceRange);
+            var dist = Math.sqrt(Math.pow(px - x, 2) + Math.pow(py - y, 2));
             if (dist < minDist) {
                 minDist = dist;
                 closestIdx = i;
             }
         }
-        var idx = closestIdx;
-        var point = data.points[idx];
+        
+        if (closestIdx === -1) {
+            crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
+        }
+        
+        var point = data.points[closestIdx];
         var price = point[1], time = new Date(point[0]);
-        var chartX = data.padding.left + (data.chartWidth * idx / (data.points.length - 1));
+        var chartX = data.padding.left + (data.chartWidth * closestIdx / (data.points.length - 1));
         var chartY = data.padding.top + data.chartHeight - (data.chartHeight * (price - data.minPrice) / data.priceRange);
         crosshair.style.left = chartX + 'px'; crosshair.style.opacity = '1';
         var dateStr = time.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
