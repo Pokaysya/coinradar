@@ -3,13 +3,11 @@ const fs = require('fs');
 async function fetchData() {
   console.log('Fetching coin data...');
   
-  // 1. Топ-100 монет с CoinGecko
   const coinsRes = await fetch(
     'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d'
   );
   const coins = await coinsRes.json();
   
-  // 2. Курсы валют
   const fxRes = await fetch('https://open.er-api.com/v6/latest/USD');
   const fxData = await fxRes.json();
   
@@ -34,7 +32,7 @@ async function fetchData() {
   };
   
   fs.writeFileSync('data.json', JSON.stringify(data, null, 2));
-  console.log('Data saved:', coins.length, 'coins, timestamp:', new Date(data.ts).toISOString());
+  console.log('Data saved:', coins.length, 'coins');
 }
 
 fetchData().catch(err => {
