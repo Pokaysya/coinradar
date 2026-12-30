@@ -5,10 +5,12 @@ var currentCurrency = 'usd';
 var showWatchlistOnly = false;
 var sortCol = -1;
 var sortAsc = true;
+var visibleCount = 100;
 var fxRates = null;
 var currentCoinId = null;
 var currentCoinDays = 7;
 var chartLoading = false;
+var lastDetails = null;
 var dataTimestamp = null;
 var currentFxDays = 90;
 var newsLoaded = false;
@@ -54,6 +56,13 @@ document.getElementById('themeToggle').addEventListener('click', function () {
     document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
 });
 
+function showMain() {
+    document.getElementById('mainView').style.display = 'block';
+    document.getElementById('coinView').style.display = 'none';
+    document.getElementById('fxView').style.display = 'none';
+    hideGlobalTooltip();
+}
+
 function switchView(viewName) {
     document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
     document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
@@ -61,8 +70,9 @@ function switchView(viewName) {
     if (target) target.classList.add('active');
     var btn = document.querySelector('.nav-btn[data-view="' + viewName + '"]');
     if (btn) btn.classList.add('active');
+    if (viewName === 'market') { showMain(); history.pushState(null, '', '/'); }
+    else if (viewName === 'news') { history.pushState(null, '', '/news'); if (!newsLoaded) loadNews(); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (viewName === 'news' && !newsLoaded) loadNews();
 }
 document.querySelectorAll('.nav-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { switchView(btn.dataset.view); });
@@ -219,16 +229,10 @@ function processData(data) {
     dataTimestamp = data.ts;
     currentData = data.coins.map(function (c) {
         return {
-            id: c.id,
-            symbol: c.symbol,
-            name: c.name,
-            market_cap_rank: c.market_cap_rank,
-            current_price: c.current_price,
-            price_change_percentage_24h: c.price_change_percentage_24h,
+            id: c.id, symbol: c.symbol, name: c.name, market_cap_rank: c.market_cap_rank,
+            current_price: c.current_price, price_change_percentage_24h: c.price_change_percentage_24h,
             price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
-            market_cap: c.market_cap,
-            sparkline_in_7d: c.sparkline_in_7d,
-            image: c.image
+            market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d, image: c.image
         };
     });
     leadersBase = currentData.slice(0, 100);
@@ -270,6 +274,7 @@ function displayCryptoData() {
             });
         }
     }
+    if (!showWatchlistOnly && !searchTerm) filtered = filtered.slice(0, visibleCount);
     filtered.forEach(function (crypto) {
         var row = tbody.insertRow();
         var nameCell = row.insertCell();
@@ -317,6 +322,7 @@ function displayCryptoData() {
     });
     attachSparklineTooltips();
     updateSortArrows();
+    updateLoadMore();
 }
 function updateSortArrows() {
     document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th, i) {
@@ -409,6 +415,28 @@ function toggleWatchlistById(id) {
     displayCryptoData();
 }
 
+function initExtraUI() {
+    var st = document.createElement('style');
+    st.textContent =
+        '.load-more-wrap{display:flex;justify-content:center;padding:16px 0;}' +
+        '.load-more-btn{padding:10px 24px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);cursor:pointer;font-size:0.95em;transition:border-color .2s;}' +
+        '.load-more-btn:hover{border-color:var(--accent);}';
+    document.head.appendChild(st);
+    var mv = document.getElementById('mainView');
+    var wrap = document.createElement('div');
+    wrap.id = 'loadMoreWrap'; wrap.className = 'load-more-wrap';
+    var btn = document.createElement('button');
+    btn.id = 'loadMoreBtn'; btn.className = 'load-more-btn'; btn.textContent = 'Показать ещё 100';
+    btn.addEventListener('click', function () { visibleCount += 100; displayCryptoData(); });
+    wrap.appendChild(btn); mv.appendChild(wrap);
+}
+function updateLoadMore() {
+    var wrap = document.getElementById('loadMoreWrap');
+    if (!wrap) return;
+    var show = !showWatchlistOnly && currentData.length > visibleCount;
+    wrap.style.display = show ? 'flex' : 'none';
+}
+
 document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th, i) {
     th.addEventListener('click', function () {
         if (sortCol === i) sortAsc = !sortAsc; else { sortCol = i; sortAsc = true; }
@@ -429,8 +457,10 @@ clearBtn.addEventListener('click', function () {
 document.getElementById('currencySelect').addEventListener('change', function (e) {
     currentCurrency = e.target.value;
     displayCryptoData();
-    if (document.getElementById('coinView').style.display === 'block' && currentCoinId) {
-        loadChart(findById(currentCoinId), currentCoinDays);
+    if (document.getElementById('coinView').style.display === 'block' && lastDetails) {
+        renderCoinPage(lastDetails);
+        var cached = getChartCache(currentCoinId, currentCoinDays);
+        if (cached) { drawChart(cached); setupChartTooltip(); }
     }
 });
 document.getElementById('watchlistToggle').addEventListener('click', function () {
@@ -454,10 +484,8 @@ async function openCoinPage(id) {
         return;
     }
 
-    var details = {
-        name: coin.name,
-        symbol: coin.symbol,
-        market_cap_rank: coin.market_cap_rank,
+    lastDetails = {
+        name: coin.name, symbol: coin.symbol, market_cap_rank: coin.market_cap_rank,
         links: { homepage: [], explorer: [], twitter_screen_name: '' },
         platforms: {},
         market_data: {
@@ -468,7 +496,7 @@ async function openCoinPage(id) {
         }
     };
 
-    renderCoinPage(details);
+    renderCoinPage(lastDetails);
     loadChart(coin, 7);
     loadDescription(id);
 }
@@ -484,6 +512,7 @@ function renderCoinPage(details) {
             (contract.explorerUrl ? '<a class="contract-exp" href="' + contract.explorerUrl + '" target="_blank" rel="noopener">🔗 ' + contract.explorerName + '</a>' : '') +
             '</div>';
     } else contractHtml = '<div class="contract-none">Нативный токен — не имеет адреса контракта</div>';
+    var savedDesc = (document.getElementById('coinDesc') || {}).textContent || '';
     document.getElementById('coinContent').innerHTML =
         '<div class="coin-header">' +
         '<img src="' + iconUrl(details.symbol) + '" alt="' + details.name + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' +
@@ -498,15 +527,15 @@ function renderCoinPage(details) {
         '</div>' +
         '<div class="chart-container"><h3>График</h3>' +
         '<div class="chart-periods">' +
-        '<button class="period-btn" data-days="1">1Д</button>' +
-        '<button class="period-btn active" data-days="7">7Д</button>' +
-        '<button class="period-btn" data-days="30">30Д</button>' +
+        '<button class="period-btn' + (currentCoinDays === 1 ? ' active' : '') + '" data-days="1">1Д</button>' +
+        '<button class="period-btn' + (currentCoinDays === 7 ? ' active' : '') + '" data-days="7">7Д</button>' +
+        '<button class="period-btn' + (currentCoinDays === 30 ? ' active' : '') + '" data-days="30">30Д</button>' +
         '</div><canvas id="coinChart"></canvas>' + updateTimeHtml() + '</div>' +
-        '<div class="coin-description"><h3>Описание</h3><p id="coinDesc">Загрузка описания...</p></div>';
-    document.querySelectorAll('.period-btn').forEach(function (btn) {
+        '<div class="coin-description"><h3>Описание</h3><p id="coinDesc">' + (savedDesc || 'Загрузка описания...') + '</p></div>';
+    document.querySelectorAll('#coinContent .period-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             if (chartLoading) return;
-            document.querySelectorAll('.period-btn').forEach(function (b) { b.classList.remove('active'); });
+            document.querySelectorAll('#coinContent .period-btn').forEach(function (b) { b.classList.remove('active'); });
             btn.classList.add('active');
             currentCoinDays = parseInt(btn.dataset.days, 10);
             loadChart(findById(currentCoinId), currentCoinDays);
@@ -587,14 +616,16 @@ async function loadDescription(id) {
             if (d.description.ru && d.description.ru.trim()) text = d.description.ru.trim();
             else if (d.description.en && d.description.en.trim()) text = d.description.en.trim();
         }
-        el.textContent = text;
+        var target = document.getElementById('coinDesc');
+        if (target) target.textContent = text;
         try {
-            var cache = JSON.parse(localStorage.getItem(DESC_CACHE_KEY) || '{}');
-            cache[id] = { ts: Date.now(), text: text };
-            localStorage.setItem(DESC_CACHE_KEY, JSON.stringify(cache));
+            var cache2 = JSON.parse(localStorage.getItem(DESC_CACHE_KEY) || '{}');
+            cache2[id] = { ts: Date.now(), text: text };
+            localStorage.setItem(DESC_CACHE_KEY, JSON.stringify(cache2));
         } catch (err) { }
     } catch (err) {
-        el.textContent = 'Описание недоступно.';
+        var t2 = document.getElementById('coinDesc');
+        if (t2) t2.textContent = 'Описание недоступно.';
     }
 }
 
@@ -710,10 +741,7 @@ function setupChartTooltip() {
 
 function closeCoinPage() {
     history.pushState(null, '', '/');
-    document.getElementById('mainView').style.display = 'block';
-    document.getElementById('coinView').style.display = 'none';
-    document.getElementById('fxView').style.display = 'none';
-    hideGlobalTooltip();
+    showMain();
 }
 
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
@@ -727,8 +755,8 @@ async function openFxPage(pair) {
     document.getElementById('fxContent').innerHTML = '<div class="loading">Загрузка истории курса...</div>';
 
     var history = await fetchFxHistory();
-    if (!history || !history[pair] || !history[pair].length) {
-        document.getElementById('fxContent').innerHTML = '<div class="loading">История курса ещё не накоплена. Данные появятся в ближайшие дни.</div>';
+    if (!history || !history[pair] || history[pair].length < 2) {
+        document.getElementById('fxContent').innerHTML = '<div class="loading">История курса ещё не накоплена. Данные появятся после обновления воркфлоу.</div>';
         return;
     }
     renderFxPage(pair, history[pair]);
@@ -944,15 +972,18 @@ function openArticle(uid) {
         '<div class="post-content">' + article.content + '</div>' +
         '<a href="' + article.link + '" target="_blank" rel="noopener" class="news-source-link">Источник: ' + article.sourceName + ' →</a>';
 }
-document.getElementById('backToNews').addEventListener('click', function () { switchView('market'); });
+document.getElementById('backToNews').addEventListener('click', function () { switchView('news'); });
 
 function parseRoute() {
     var params = new URLSearchParams(window.location.search);
     var coin = params.get('coin');
     var fx = params.get('fx');
+    var view = params.get('view');
+    if (view === 'news') return { type: 'news' };
     if (fx === 'usd-rub' || fx === 'eur-rub') return { type: 'fx', pair: fx };
     if (coin) return { type: 'coin', symbol: String(coin).toLowerCase() };
     var path = window.location.pathname.replace(/^\//, '').replace(/\/$/, '');
+    if (path === 'news') return { type: 'news' };
     if (path === 'usd-rub' || path === 'eur-rub') return { type: 'fx', pair: path };
     if (path) return { type: 'coin', symbol: path };
     return { type: 'market' };
@@ -963,19 +994,38 @@ async function handleRoute() {
     var data = await fetchData();
     if (data) processData(data);
 
-    if (route.type === 'fx') {
+    if (route.type === 'news') {
+        switchView('news');
+    } else if (route.type === 'fx') {
+        document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+        document.getElementById('view-market').classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
+        var mbtn = document.querySelector('.nav-btn[data-view="market"]');
+        if (mbtn) mbtn.classList.add('active');
         openFxPage(route.pair);
     } else if (route.type === 'coin') {
+        document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+        document.getElementById('view-market').classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
+        var mbtn2 = document.querySelector('.nav-btn[data-view="market"]');
+        if (mbtn2) mbtn2.classList.add('active');
         var coin = currentData.find(function (c) { return c.symbol.toLowerCase() === route.symbol; });
         if (coin) {
             openCoinPage(coin.id);
         } else {
-            document.getElementById('mainView').style.display = 'block';
-            document.getElementById('coinView').style.display = 'none';
-            document.getElementById('fxView').style.display = 'none';
+            showMain();
         }
+    } else {
+        document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+        document.getElementById('view-market').classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
+        var mbtn3 = document.querySelector('.nav-btn[data-view="market"]');
+        if (mbtn3) mbtn3.classList.add('active');
+        showMain();
     }
 }
 
 window.addEventListener('popstate', handleRoute);
+
+initExtraUI();
 handleRoute();
