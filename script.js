@@ -1,3 +1,4 @@
+console.log('CoinRadar script v5 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -806,7 +807,6 @@ function drawFxChart(points) {
     ctx.moveTo(getX(0), getY(prices[0]));
     for (var b = 1; b < points.length; b++) ctx.lineTo(getX(b), getY(prices[b]));
     ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
-    
     for (var m = 0; m < points.length; m++) {
         var mx = getX(m);
         var my = getY(prices[m]);
@@ -818,7 +818,6 @@ function drawFxChart(points) {
         ctx.lineWidth = 1;
         ctx.stroke();
     }
-    
     canvas._chartData = { points: points, padding: padding, chartWidth: chartWidth, chartHeight: chartHeight, minPrice: minPrice, priceRange: priceRange };
 }
 
@@ -842,26 +841,12 @@ function setupFxChartTooltip() {
         if (x < data.padding.left || x > rect.width - data.padding.right || y < data.padding.top || y > rect.height - data.padding.bottom) {
             crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
         }
-        
-        var closestIdx = -1;
-        var minDist = 30;
-        for (var i = 0; i < data.points.length; i++) {
-            var px = data.padding.left + (data.chartWidth * i / (data.points.length - 1));
-            var py = data.padding.top + data.chartHeight - (data.chartHeight * (data.points[i][1] - data.minPrice) / data.priceRange);
-            var dist = Math.sqrt(Math.pow(px - x, 2) + Math.pow(py - y, 2));
-            if (dist < minDist) {
-                minDist = dist;
-                closestIdx = i;
-            }
-        }
-        
-        if (closestIdx === -1) {
-            crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
-        }
-        
-        var point = data.points[closestIdx];
+        var ratio = (x - data.padding.left) / data.chartWidth;
+        var idx = Math.round(ratio * (data.points.length - 1));
+        idx = Math.max(0, Math.min(data.points.length - 1, idx));
+        var point = data.points[idx];
         var price = point[1], time = new Date(point[0]);
-        var chartX = data.padding.left + (data.chartWidth * closestIdx / (data.points.length - 1));
+        var chartX = data.padding.left + (data.chartWidth * idx / (data.points.length - 1));
         var chartY = data.padding.top + data.chartHeight - (data.chartHeight * (price - data.minPrice) / data.priceRange);
         crosshair.style.left = chartX + 'px'; crosshair.style.opacity = '1';
         var dateStr = time.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
