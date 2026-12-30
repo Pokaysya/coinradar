@@ -7,6 +7,8 @@
 var path = location.pathname.replace(/^\//, '').replace(/\/$/, '');
 if (path === 'usd-rub' || path === 'eur-rub') {
   location.replace('/?fx=' + path);
+} else if (path === 'news') {
+  location.replace('/?view=news');
 } else if (path) {
   location.replace('/?coin=' + encodeURIComponent(path));
 } else {
