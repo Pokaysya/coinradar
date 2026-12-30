@@ -30,6 +30,8 @@ try { sparkCache = JSON.parse(localStorage.getItem('coinradar_spark_cache') || '
 var currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 var globalTooltip = document.getElementById('tooltip');
 var MARKETS_CACHE_KEY = 'coinradar_markets_cache';
+var CHART_CACHE_KEY = 'coinradar_chart_cache';
+var CHART_CACHE_TTL = 5 * 60 * 1000;
 
 function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
 function usdTo(v) {
@@ -338,18 +340,43 @@ function applyMarkets(data, reset) {
     displayLeaders();
     updateLoadMore();
 }
+function saveMarketsCache() {
+    try { localStorage.setItem(MARKETS_CACHE_KEY, JSON.stringify({ ts: Date.now(), currency: currentCurrency, source: marketSource, data: currentData })); } catch (e) { }
+}
+function loadMarketsCache() {
+    try {
+        var c = JSON.parse(localStorage.getItem(MARKETS_CACHE_KEY) || 'null');
+        if (c && c.currency === currentCurrency && Array.isArray(c.data) && c.data.length) {
+            marketSource = c.source || marketSource;
+            currentData = c.data.map(attachSpark);
+            rememberIds(currentData);
+            leadersBase = currentData.slice(0, 100);
+            lastFetchCount = currentData.length;
+            displayCryptoData();
+            displayLeaders();
+            updateLoadMore();
+            return true;
+        }
+    } catch (e) { }
+    return false;
+}
 async function fetchCryptoData() {
     refreshCounter++;
     try {
         var data = await fetchPageWithFallback(1);
         applyMarkets(data, true);
-        try { localStorage.setItem(MARKETS_CACHE_KEY, JSON.stringify({ ts: Date.now(), currency: currentCurrency, source: marketSource, data: currentData })); } catch (e) { }
+        saveMarketsCache();
         if (showWatchlistOnly) await ensureWatchlistData();
     } catch (e) {
-        retryCount++;
-        if (retryCount <= 3) setTimeout(fetchCryptoData, retryCount * 3000);
-        else document.getElementById('cryptoList').innerHTML =
-            '<tr><td colspan="7" class="loading">Не удалось загрузить данные. Попробуйте позже.</td></tr>';
+        var loaded = loadMarketsCache();
+        if (!loaded) {
+            retryCount++;
+            if (retryCount <= 3) setTimeout(fetchCryptoData, retryCount * 3000);
+            else document.getElementById('cryptoList').innerHTML =
+                '<tr><td colspan="7" class="loading">Не удалось загрузить данные. Показаны сохранённые данные.</td></tr>';
+        } else {
+            showToast('Показаны сохранённые данные');
+        }
     }
 }
 async function loadMore() {
@@ -362,7 +389,7 @@ async function loadMore() {
         var data = await fetchPageWithFallback(page);
         loadedPages = page;
         applyMarkets(data, false);
-        try { localStorage.setItem(MARKETS_CACHE_KEY, JSON.stringify({ ts: Date.now(), currency: currentCurrency, source: marketSource, data: currentData })); } catch (e) { }
+        saveMarketsCache();
     } catch (e) {
         showToast('Не удалось догрузить монеты');
     } finally {
@@ -612,7 +639,10 @@ function displayCryptoData() {
             toggleWatchlistById(crypto.id);
         });
         row.addEventListener('click', function (e) {
-            if (!e.target.classList.contains('watchlist-star')) openCoinPage(crypto.id);
+            if (!e.target.classList.contains('watchlist-star')) {
+                history.pushState(null, '', '/' + crypto.symbol.toLowerCase());
+                openCoinPage(crypto.id);
+            }
         });
     });
     attachSparklineTooltips();
@@ -718,6 +748,22 @@ async function openCoinPage(id) {
     renderCoinPage(details, getDescription(details));
     await loadChart(id, 7);
 }
+async function openCoinBySymbol(symbol) {
+    var sym = symbol.toUpperCase();
+    var coin = currentData.find(function (c) { return c.symbol.toUpperCase() === sym; });
+    if (!coin) {
+        var gid = await findCoinGeckoId(sym);
+        if (gid) coin = { id: gid, symbol: sym, name: sym };
+    }
+    if (coin) {
+        history.replaceState(null, '', '/' + sym.toLowerCase());
+        openCoinPage(coin.id);
+    } else {
+        document.getElementById('mainView').style.display = 'none';
+        document.getElementById('coinView').style.display = 'block';
+        document.getElementById('coinContent').innerHTML = '<div class="loading">Монета не найдена</div>';
+    }
+}
 function renderCoinPage(details, descText) {
     var md = details.market_data;
     var contract = getContractInfo(details);
@@ -803,8 +849,26 @@ async function cryptoComparePoints(symbol, days) {
     if (!rows || !rows.length) throw new Error('cc empty');
     return rows.map(function (d) { return [d.time * 1000, usdTo(d.close)]; });
 }
+function saveChartCache(symbol, days, points) {
+    try {
+        var cache = JSON.parse(localStorage.getItem(CHART_CACHE_KEY) || '{}');
+        cache[symbol + '_' + days] = { ts: Date.now(), points: points };
+        localStorage.setItem(CHART_CACHE_KEY, JSON.stringify(cache));
+    } catch (e) { }
+}
+function loadChartCache(symbol, days) {
+    try {
+        var cache = JSON.parse(localStorage.getItem(CHART_CACHE_KEY) || '{}');
+        var entry = cache[symbol + '_' + days];
+        if (entry && Date.now() - entry.ts < CHART_CACHE_TTL) {
+            return entry.points;
+        }
+    } catch (e) { }
+    return null;
+}
 async function fetchChartPoints(id, days) {
     var sym = symbolForId(id);
+    var cached = sym ? loadChartCache(sym, days) : null;
     var attempts = [];
     if (chartSource === 'coingecko') attempts.push({ src: 'coingecko', id: id });
     if (sym) attempts.push({ src: 'binance', sym: sym });
@@ -826,9 +890,11 @@ async function fetchChartPoints(id, days) {
                 chartSource = 'cryptocompare';
             }
             localStorage.setItem('coinradar_chart_src', chartSource);
+            if (sym) saveChartCache(sym, days, pts);
             return pts;
         } catch (e) { }
     }
+    if (cached) return cached;
     throw new Error('no chart source');
 }
 function drawChart(points) {
@@ -959,6 +1025,7 @@ async function loadChart(id, days) {
     } finally { chartLoading = false; }
 }
 function closeCoinPage() {
+    history.pushState(null, '', '/');
     document.getElementById('mainView').style.display = 'block';
     document.getElementById('coinView').style.display = 'none';
     hideGlobalTooltip();
@@ -1009,22 +1076,35 @@ document.getElementById('watchlistToggle').addEventListener('click', function ()
 });
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 
-(function loadMarketsCache() {
-    try {
-        var c = JSON.parse(localStorage.getItem(MARKETS_CACHE_KEY) || 'null');
-        if (c && c.currency === currentCurrency && Array.isArray(c.data) && c.data.length) {
-            marketSource = c.source || marketSource;
-            currentData = c.data.map(attachSpark);
-            rememberIds(currentData);
-            leadersBase = currentData.slice(0, 100);
-            lastFetchCount = currentData.length;
-            displayCryptoData(); displayLeaders(); updateLoadMore();
-        }
-    } catch (e) { }
-})();
+function parseRoute() {
+    var params = new URLSearchParams(window.location.search);
+    var coin = params.get('coin');
+    if (coin) {
+        history.replaceState(null, '', '/' + coin.toLowerCase());
+        return { type: 'coin', symbol: coin.toLowerCase() };
+    }
+    return { type: 'market' };
+}
+function handleRoute() {
+    var route = parseRoute();
+    if (route.type === 'coin') {
+        openCoinBySymbol(route.symbol);
+    }
+}
+window.addEventListener('popstate', function () {
+    var route = parseRoute();
+    if (route.type === 'coin') {
+        openCoinBySymbol(route.symbol);
+    } else {
+        closeCoinPage();
+    }
+});
+
+loadMarketsCache();
 initExtraUI();
 fetchCryptoData();
 loadFx();
+handleRoute();
 setInterval(fetchCryptoData, 90000);
 setInterval(loadFx, FX_CACHE_TTL);
 
