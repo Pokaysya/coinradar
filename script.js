@@ -1,4 +1,4 @@
-console.log('CoinRadar script v5 loaded');
+console.log('CoinRadar script v6 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -31,6 +31,7 @@ function usdTo(v) {
     if (currentCurrency === 'rub') return v * fxRates.usd_rub;
     return v;
 }
+// CoinCap мёртв — используем как последний запасной вариант
 function iconUrl(symbol) {
     return 'https://assets.coincap.io/assets/icons/' + String(symbol || '').toLowerCase() + '@2x.png';
 }
@@ -379,9 +380,12 @@ function displayLeaders() {
         return arr.map(function (c) {
             var letter = (c.symbol || '?').toUpperCase()[0];
             var bg = colorForSymbol(c.symbol);
-            var icon = c.image
-                ? '<img class="leader-icon" src="' + c.image + '" alt="' + c.name + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=&quot;leader-icon-fallback&quot; style=&quot;background:' + bg + '&quot;>' + letter + '</div>\'">'
-                : '<div class="leader-icon-fallback" style="background:' + bg + '">' + letter + '</div>';
+            var icon;
+            if (c.image) {
+                icon = '<img class="leader-icon" src="' + c.image + '" alt="' + c.name + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=&quot;leader-icon-fallback&quot; style=&quot;background:' + bg + '&quot;>' + letter + '</div>\'">';
+            } else {
+                icon = '<div class="leader-icon-fallback" style="background:' + bg + '">' + letter + '</div>';
+            }
             return '<div class="leader-item" onclick="openCoinPage(\'' + c.id + '\')">' + icon +
                 '<span class="leader-name">' + c.name + ' (' + c.symbol.toUpperCase() + ')</span>' +
                 '<span class="leader-change ' + cls + '">' + sign + c.price_change_percentage_24h.toFixed(2) + '%</span></div>';
@@ -492,6 +496,7 @@ async function openCoinPage(id) {
 
     lastDetails = {
         name: coin.name, symbol: coin.symbol, market_cap_rank: coin.market_cap_rank,
+        image: coin.image,
         links: { homepage: [], explorer: [], twitter_screen_name: '' },
         platforms: {},
         market_data: {
@@ -519,9 +524,12 @@ function renderCoinPage(details) {
             '</div>';
     } else contractHtml = '<div class="contract-none">Нативный токен — не имеет адреса контракта</div>';
     var savedDesc = (document.getElementById('coinDesc') || {}).textContent || '';
+    var letter = (details.symbol || '?').toUpperCase()[0];
+    var bg = colorForSymbol(details.symbol);
+    var imgSrc = details.image || iconUrl(details.symbol);
     document.getElementById('coinContent').innerHTML =
         '<div class="coin-header">' +
-        '<img src="' + iconUrl(details.symbol) + '" alt="' + details.name + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' +
+        '<img class="coin-header-img" src="' + imgSrc + '" alt="' + details.name + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=&quot;coin-header-fallback&quot; style=&quot;background:' + bg + '&quot;>' + letter + '</div>\'">' +
         '<div><h2>' + details.name + ' <span class="symbol">' + details.symbol.toUpperCase() + '</span></h2>' +
         '<p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #' + details.market_cap_rank + '</p></div></div>' +
         contractHtml +
@@ -833,13 +841,16 @@ function setupFxChartTooltip() {
     var tooltip = document.createElement('div');
     tooltip.className = 'chart-tooltip';
     container.appendChild(tooltip);
+    var dot = document.createElement('div');
+    dot.className = 'chart-dot';
+    container.appendChild(dot);
     canvas.addEventListener('mousemove', function (e) {
         var data = canvas._chartData;
         if (!data) return;
         var rect = canvas.getBoundingClientRect();
         var x = e.clientX - rect.left, y = e.clientY - rect.top;
         if (x < data.padding.left || x > rect.width - data.padding.right || y < data.padding.top || y > rect.height - data.padding.bottom) {
-            crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; return;
+            crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; dot.style.opacity = '0'; return;
         }
         var ratio = (x - data.padding.left) / data.chartWidth;
         var idx = Math.round(ratio * (data.points.length - 1));
@@ -849,6 +860,7 @@ function setupFxChartTooltip() {
         var chartX = data.padding.left + (data.chartWidth * idx / (data.points.length - 1));
         var chartY = data.padding.top + data.chartHeight - (data.chartHeight * (price - data.minPrice) / data.priceRange);
         crosshair.style.left = chartX + 'px'; crosshair.style.opacity = '1';
+        dot.style.left = chartX + 'px'; dot.style.top = chartY + 'px'; dot.style.opacity = '1';
         var dateStr = time.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
         tooltip.innerHTML = '<div class="tt-price">' + price.toFixed(2) + '</div><div class="tt-date">' + dateStr + '</div>';
         tooltip.style.opacity = '1';
@@ -858,7 +870,7 @@ function setupFxChartTooltip() {
         if (ttTop < 0) ttTop = chartY + 15;
         tooltip.style.left = ttLeft + 'px'; tooltip.style.top = ttTop + 'px';
     });
-    canvas.addEventListener('mouseleave', function () { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; });
+    canvas.addEventListener('mouseleave', function () { crosshair.style.opacity = '0'; tooltip.style.opacity = '0'; dot.style.opacity = '0'; });
 }
 
 function closeCoinPage() {
