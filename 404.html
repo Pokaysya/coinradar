@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CoinRadar</title>
+<script>
+var segment = location.pathname.split('/').filter(Boolean)[0] || '';
+if (segment && segment !== 'index.html') {
+  location.replace('/?coin=' + encodeURIComponent(segment));
+} else {
+  location.replace('/');
+}
+</script>
+</head>
+<body></body>
+</html>
