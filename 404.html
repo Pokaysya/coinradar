@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>CoinRadar</title>
 <script>
-var segment = location.pathname.split('/').filter(Boolean)[0] || '';
-if (segment && segment !== 'index.html') {
-  location.replace('/?coin=' + encodeURIComponent(segment));
+var path = location.pathname.slice(1);
+if (path) {
+  location.replace('/' + path);
 } else {
   location.replace('/');
 }
