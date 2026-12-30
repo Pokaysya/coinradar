@@ -1,0 +1,26 @@
+name: Update FX History
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  update:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Fetch and save fx history
+        run: node scripts/fetch-fx-history.js
+      - name: Commit and push
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add fx-history.json
+          git commit -m "Update fx history $(date '+%Y-%m-%d')" || echo "No changes"
+          git push
