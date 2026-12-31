@@ -1,7 +1,7 @@
 const fs = require('fs');
 
 const FILE = 'descriptions.json';
-const PAUSE_MS = 2500;
+const PAUSE_MS = 4000;
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -26,10 +26,10 @@ function trimToSentence(s, max) {
 async function fetchCoin(id) {
   var url = 'https://api.coingecko.com/api/v3/coins/' + id +
     '?localization=true&tickers=false&market_data=false&community_data=false&developer_data=false';
-  for (var attempt = 0; attempt < 2; attempt++) {
+  for (var attempt = 0; attempt < 3; attempt++) {
     try {
       var r = await fetch(url);
-      if (r.status === 429) { await sleep(30000); continue; }
+      if (r.status === 429) { await sleep(45000); continue; }
       if (!r.ok) return null;
       return await r.json();
     } catch (e) { await sleep(3000); }
@@ -52,6 +52,7 @@ async function translateEnRu(text) {
 }
 
 async function run() {
+  var started = Date.now();
   var data = JSON.parse(fs.readFileSync('data.json', 'utf8'));
   var cache = {};
   try { cache = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { }
@@ -86,7 +87,8 @@ async function run() {
       entry.ts = Date.now();
       cache[c.id] = entry;
       added++;
-      console.log('[' + (i + 1) + '/' + data.coins.length + '] ' + c.id + ' -> ' + entry.lang + (entry.translated ? ' (auto)' : ''));
+      var mins = ((Date.now() - started) / 60000).toFixed(1);
+      console.log('[' + (i + 1) + '/' + data.coins.length + '] ' + c.id + ' -> ' + entry.lang + (entry.translated ? ' (auto)' : '') + ' | ' + mins + ' min');
     } else {
       failed++;
       console.log('[' + (i + 1) + '/' + data.coins.length + '] ' + c.id + ' -> no description');
