@@ -1,4 +1,4 @@
-console.log('CoinRadar script v9 loaded');
+console.log('CoinRadar script v11 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -234,7 +234,8 @@ function processData(data) {
             current_price: c.current_price, price_change_percentage_24h: c.price_change_percentage_24h,
             price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
             market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
-            image: c.image || iconUrl(c.symbol)
+            // c.image = '/icons/btc.png' если скачано, иначе null
+            image: c.image || null
         };
     });
     leadersBase = currentData.slice(0, 100);
@@ -289,16 +290,11 @@ function displayCryptoData() {
             '<div class="crypto-rank">' + (crypto.market_cap_rank || '-') + '</div>' +
             '<div class="crypto-icon" style="background:' + bg + ';" id="icon-' + crypto.id + '">' + letter + '</div>' +
             '<span><strong>' + crypto.name + '</strong> <span style="color: var(--text-secondary);">' + crypto.symbol.toUpperCase() + '</span></span>';
-        if (crypto.image) {
-            var img = new Image();
-            img.referrerPolicy = 'no-referrer';
-            img.onload = function () {
-                var icon = document.getElementById('icon-' + crypto.id);
-                if (icon) icon.outerHTML = '<img class="crypto-img" src="' + crypto.image + '" alt="' + crypto.name + '" referrerpolicy="no-referrer">';
-            };
-            img.onerror = function () { };
-            img.src = crypto.image;
-        }
+        // Цепочка: локальный /icons/X.png → spothq → кружок с буквой
+        var sources = [];
+        if (crypto.image) sources.push(crypto.image);
+        sources.push(iconUrl(crypto.symbol));
+        loadCoinIconInto('icon-' + crypto.id, sources, crypto.name);
         row.insertCell().textContent = formatPrice(usdTo(crypto.current_price));
         var c24 = crypto.price_change_percentage_24h;
         var cell24 = row.insertCell();
@@ -326,6 +322,22 @@ function displayCryptoData() {
     attachSparklineTooltips();
     updateSortArrows();
     updateLoadMore();
+}
+function loadCoinIconInto(iconId, sources, name) {
+    if (!sources.length) return;
+    var si = 0;
+    var img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = function () {
+        var icon = document.getElementById(iconId);
+        if (icon) icon.outerHTML = '<img class="crypto-img" src="' + img.src + '" alt="' + name + '" referrerpolicy="no-referrer">';
+    };
+    img.onerror = function () {
+        si++;
+        if (si < sources.length) img.src = sources[si];
+        // Если источники кончились — кружок с буквой остаётся (его никто не заменит)
+    };
+    img.src = sources[0];
 }
 function updateSortArrows() {
     document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th, i) {
@@ -371,6 +383,24 @@ function attachSparklineTooltips() {
         svg.addEventListener('mouseleave', hideGlobalTooltip);
     });
 }
+function wireLeaderIcons(rootId) {
+    document.querySelectorAll('#' + rootId + ' .leader-icon').forEach(function (im) {
+        var fb = im.getAttribute('data-fb');
+        var bg = im.getAttribute('data-bg');
+        var letter = im.getAttribute('data-letter');
+        var sources = [im.getAttribute('src')];
+        if (fb) sources.push(fb);
+        var si = 0;
+        im.addEventListener('error', function () {
+            si++;
+            if (si < sources.length) {
+                im.src = sources[si];
+            } else {
+                im.outerHTML = '<div class="leader-icon-fallback" style="background:' + bg + '">' + letter + '</div>';
+            }
+        });
+    });
+}
 function displayLeaders() {
     var valid = leadersBase.filter(function (c) { return c.price_change_percentage_24h !== null && c.price_change_percentage_24h !== undefined; });
     var gainers = valid.slice().sort(function (a, b) { return b.price_change_percentage_24h - a.price_change_percentage_24h; }).slice(0, 3);
@@ -379,7 +409,8 @@ function displayLeaders() {
         return arr.map(function (c) {
             var letter = (c.symbol || '?').toUpperCase()[0];
             var bg = colorForSymbol(c.symbol);
-            var icon = '<img class="leader-icon" src="' + c.image + '" alt="' + c.name + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=&quot;leader-icon-fallback&quot; style=&quot;background:' + bg + '&quot;>' + letter + '</div>\'">';
+            var src = c.image || '';
+            var icon = '<img class="leader-icon" src="' + src + '" data-fb="' + iconUrl(c.symbol) + '" data-bg="' + bg + '" data-letter="' + letter + '" alt="' + c.name + '" referrerpolicy="no-referrer">';
             return '<div class="leader-item" onclick="openCoinAndPush(\'' + c.id + '\')">' + icon +
                 '<span class="leader-name">' + c.name + ' (' + c.symbol.toUpperCase() + ')</span>' +
                 '<span class="leader-change ' + cls + '">' + sign + c.price_change_percentage_24h.toFixed(2) + '%</span></div>';
@@ -387,6 +418,8 @@ function displayLeaders() {
     }
     document.getElementById('topGainers').innerHTML = render(gainers, 'positive', '+');
     document.getElementById('topLosers').innerHTML = render(losers, 'negative', '');
+    wireLeaderIcons('topGainers');
+    wireLeaderIcons('topLosers');
 }
 
 function isWatched(c) {
@@ -476,7 +509,6 @@ document.getElementById('watchlistToggle').addEventListener('click', function ()
 function coinPriceFmt(p) { return formatPrice(usdTo(p)); }
 function fxPriceFmt(p) { return p.toFixed(2); }
 
-// Открывает монету И обновляет адрес в строке браузера (/strk, /btc...)
 function openCoinAndPush(id) {
     var coin = findById(id);
     if (coin) history.pushState(null, '', '/' + coin.symbol.toLowerCase());
@@ -530,10 +562,14 @@ function renderCoinPage(details) {
     var savedDesc = (document.getElementById('coinDesc') || {}).textContent || '';
     var letter = (details.symbol || '?').toUpperCase()[0];
     var bg = colorForSymbol(details.symbol);
-    var imgSrc = details.image || iconUrl(details.symbol);
+    // Цепочка: /icons/X.png → spothq → кружок
+    var sources = [];
+    if (details.image) sources.push(details.image);
+    sources.push(iconUrl(details.symbol));
+    var imgSrc = sources[0];
     document.getElementById('coinContent').innerHTML =
         '<div class="coin-header">' +
-        '<img class="coin-header-img" src="' + imgSrc + '" alt="' + details.name + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=&quot;coin-header-fallback&quot; style=&quot;background:' + bg + '&quot;>' + letter + '</div>\'">' +
+        '<img class="coin-header-img" src="' + imgSrc + '" data-fb="' + (sources[1] || '') + '" data-bg="' + bg + '" data-letter="' + letter + '" alt="' + details.name + '" referrerpolicy="no-referrer">' +
         '<div><h2>' + details.name + ' <span class="symbol">' + details.symbol.toUpperCase() + '</span></h2>' +
         '<p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #' + details.market_cap_rank + '</p></div></div>' +
         contractHtml +
@@ -550,6 +586,18 @@ function renderCoinPage(details) {
         '<button class="period-btn' + (currentCoinDays === 30 ? ' active' : '') + '" data-days="30">30Д</button>' +
         '</div><canvas id="coinChart"></canvas>' + updateTimeHtml() + '</div>' +
         '<div class="coin-description"><h3>Описание</h3><p id="coinDesc">' + (savedDesc || 'Загрузка описания...') + '</p></div>';
+    var hdr = document.querySelector('#coinContent .coin-header-img');
+    if (hdr) {
+        var hi = 0;
+        hdr.addEventListener('error', function () {
+            hi++;
+            if (hi < sources.length) {
+                hdr.src = sources[hi];
+            } else {
+                hdr.outerHTML = '<div class="coin-header-fallback" style="background:' + bg + '">' + letter + '</div>';
+            }
+        });
+    }
     document.querySelectorAll('#coinContent .period-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             if (chartLoading) return;
@@ -654,9 +702,6 @@ function minMax(values) {
     return { min: min, max: max };
 }
 
-// Единый интерактив для ЛЮБОГО графика.
-// Перед созданием оверлеев удаляет старые и снимает старые обработчики,
-// поэтому при переключении периодов не накапливаются крестики/тултипы.
 function attachChartInteraction(canvas, fmtPrice) {
     var data = canvas._chartData;
     if (!data) return;
