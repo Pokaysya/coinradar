@@ -1,4 +1,4 @@
-console.log('CoinRadar script v12 loaded');
+console.log('CoinRadar script v13 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -16,6 +16,8 @@ var dataTimestamp = null;
 var currentFxDays = 7;
 var newsLoaded = false;
 var allNewsItems = [];
+var serverDesc = null;
+var serverDescPromise = null;
 
 var currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 var globalTooltip = document.getElementById('tooltip');
@@ -87,6 +89,17 @@ function formatPrice(price) {
     var sym = currencySymbols[currentCurrency];
     if (price >= 1) return sym + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return sym + price.toFixed(6);
+}
+function compactPrice(v) {
+    if (v === null || v === undefined || isNaN(v)) return '-';
+    var sym = currencySymbols[currentCurrency];
+    var a = Math.abs(v);
+    if (a >= 1000000) return sym + (v / 1000000).toFixed(1) + 'M';
+    if (a >= 1000) return sym + (v / 1000).toFixed(1) + 'k';
+    if (a >= 1) return sym + v.toFixed(2);
+    if (a >= 0.01) return sym + v.toFixed(3);
+    if (a === 0) return sym + '0';
+    return sym + v.toPrecision(2);
 }
 function formatChange(change) {
     if (change === null || change === undefined || isNaN(change)) return '0.00%';
@@ -221,6 +234,17 @@ async function fetchFxHistory() {
         console.error('Failed to load fx-history.json:', e);
         return null;
     }
+}
+
+function getServerDescriptions() {
+    if (serverDesc) return Promise.resolve(serverDesc);
+    if (!serverDescPromise) {
+        serverDescPromise = fetch('/descriptions.json?t=' + Date.now())
+            .then(function (r) { return r.ok ? r.json() : {}; })
+            .then(function (j) { serverDesc = j || {}; return serverDesc; })
+            .catch(function () { serverDesc = {}; return serverDesc; });
+    }
+    return serverDescPromise;
 }
 
 function processData(data) {
@@ -561,6 +585,7 @@ function renderCoinPage(details) {
             '</div>';
     } else contractHtml = '<div class="contract-none">Нативный токен — не имеет адреса контракта</div>';
     var savedDesc = (document.getElementById('coinDesc') || {}).textContent || '';
+    var savedNote = (document.getElementById('coinDescNote') || {}).textContent || '';
     var letter = (details.symbol || '?').toUpperCase()[0];
     var bg = colorForSymbol(details.symbol);
     var sources = [];
@@ -585,7 +610,7 @@ function renderCoinPage(details) {
         '<button class="period-btn' + (currentCoinDays === 7 ? ' active' : '') + '" data-days="7">7Д</button>' +
         '<button class="period-btn' + (currentCoinDays === 30 ? ' active' : '') + '" data-days="30">30Д</button>' +
         '</div><canvas id="coinChart"></canvas>' + updateTimeHtml() + '</div>' +
-        '<div class="coin-description"><h3>Описание</h3><p id="coinDesc">' + (savedDesc || 'Загрузка описания...') + '</p></div>';
+        '<div class="coin-description"><h3>Описание</h3><p id="coinDesc">' + (savedDesc || 'Загрузка описания...') + '</p><p id="coinDescNote" class="desc-note">' + savedNote + '</p></div>';
     var hdr = document.querySelector('#coinContent .coin-header-img');
     if (hdr) {
         var hi = 0;
@@ -663,14 +688,37 @@ async function loadChart(coin, days) {
     } finally { chartLoading = false; }
 }
 
+function showDescription(text, note) {
+    var target = document.getElementById('coinDesc');
+    var noteEl = document.getElementById('coinDescNote');
+    if (target) target.textContent = text;
+    if (noteEl) noteEl.textContent = note || '';
+}
+
 async function loadDescription(id) {
     var el = document.getElementById('coinDesc');
     if (!el) return;
+
+    // 1. Серверный кэш (descriptions.json) — работает всегда, без VPN
+    var server = await getServerDescriptions();
+    if (currentCoinId !== id) return;
+    var entry = server[id];
+    if (entry && entry.text) {
+        var note = '';
+        if (entry.translated) note = 'Перевод автоматический';
+        else if (entry.lang === 'en') note = 'Описание на английском (перевод недоступен)';
+        showDescription(entry.text, note);
+        return;
+    }
+
+    // 2. Локальный кэш браузера
     try {
         var cache = JSON.parse(localStorage.getItem(DESC_CACHE_KEY) || '{}');
         var e = cache[id];
-        if (e && (Date.now() - e.ts < DESC_TTL)) { el.textContent = e.text; return; }
+        if (e && (Date.now() - e.ts < DESC_TTL)) { showDescription(e.text, ''); return; }
     } catch (err) { }
+
+    // 3. Живой запрос (fallback для новых монет)
     try {
         var res = await fetch('https://api.coingecko.com/api/v3/coins/' + id + '?localization=true&tickers=false&market_data=false&community_data=false&developer_data=false');
         if (!res.ok) throw new Error('http ' + res.status);
@@ -680,16 +728,16 @@ async function loadDescription(id) {
             if (d.description.ru && d.description.ru.trim()) text = d.description.ru.trim();
             else if (d.description.en && d.description.en.trim()) text = d.description.en.trim();
         }
-        var target = document.getElementById('coinDesc');
-        if (target) target.textContent = text;
+        if (currentCoinId !== id) return;
+        showDescription(text, '');
         try {
             var cache2 = JSON.parse(localStorage.getItem(DESC_CACHE_KEY) || '{}');
             cache2[id] = { ts: Date.now(), text: text };
             localStorage.setItem(DESC_CACHE_KEY, JSON.stringify(cache2));
         } catch (err) { }
     } catch (err) {
-        var t2 = document.getElementById('coinDesc');
-        if (t2) t2.textContent = 'Описание недоступно.';
+        if (currentCoinId !== id) return;
+        showDescription('Описание недоступно.', '');
     }
 }
 
@@ -702,6 +750,8 @@ function minMax(values) {
     return { min: min, max: max };
 }
 
+// Единый интерактив: мышь + палец (pointer events).
+// На таче тултип остаётся после отпускания пальца, скрывается при касании вне графика.
 function attachChartInteraction(canvas, fmtPrice) {
     var data = canvas._chartData;
     if (!data) return;
@@ -709,8 +759,8 @@ function attachChartInteraction(canvas, fmtPrice) {
     container.querySelectorAll('.chart-crosshair, .chart-dot, .chart-tooltip').forEach(function (el) {
         el.remove();
     });
-    if (canvas._ttMove) canvas.removeEventListener('mousemove', canvas._ttMove);
-    if (canvas._ttLeave) canvas.removeEventListener('mouseleave', canvas._ttLeave);
+    if (canvas._ttCleanup) canvas._ttCleanup.forEach(function (fn) { fn(); });
+
     var crosshair = document.createElement('div');
     crosshair.className = 'chart-crosshair';
     var dot = document.createElement('div');
@@ -720,16 +770,27 @@ function attachChartInteraction(canvas, fmtPrice) {
     container.appendChild(crosshair);
     container.appendChild(dot);
     container.appendChild(tooltip);
+
+    var cleanup = [];
+    function on(el, ev, fn) {
+        el.addEventListener(ev, fn);
+        cleanup.push(function () { el.removeEventListener(ev, fn); });
+    }
+    function hide() {
+        crosshair.style.opacity = '0'; dot.style.opacity = '0'; tooltip.style.opacity = '0';
+    }
+
     var ox = canvas.offsetLeft;
     var oy = canvas.offsetTop;
     var span = data.points[data.points.length - 1][0] - data.points[0][0];
     var withTime = span < 48 * 3600 * 1000;
+
     var onMove = function (e) {
         var rect = canvas.getBoundingClientRect();
         var x = e.clientX - rect.left;
         var y = e.clientY - rect.top;
         if (x < data.padding.left || x > rect.width - data.padding.right || y < data.padding.top || y > rect.height - data.padding.bottom) {
-            crosshair.style.opacity = '0'; dot.style.opacity = '0'; tooltip.style.opacity = '0';
+            hide();
             return;
         }
         var ratio = (x - data.padding.left) / data.chartWidth;
@@ -754,18 +815,26 @@ function attachChartInteraction(canvas, fmtPrice) {
         tooltip.style.opacity = '1';
         var ttLeft = ox + px + 15;
         if (ttLeft + tooltip.offsetWidth > ox + rect.width) ttLeft = ox + px - tooltip.offsetWidth - 15;
+        if (ttLeft < 2) ttLeft = 2;
         var ttTop = oy + py - tooltip.offsetHeight - 10;
         if (ttTop < oy) ttTop = oy + py + 15;
         tooltip.style.left = ttLeft + 'px';
         tooltip.style.top = ttTop + 'px';
     };
-    var onLeave = function () {
-        crosshair.style.opacity = '0'; dot.style.opacity = '0'; tooltip.style.opacity = '0';
+    var onLeave = function (e) {
+        if (e.pointerType === 'touch') return;
+        hide();
     };
-    canvas._ttMove = onMove;
-    canvas._ttLeave = onLeave;
-    canvas.addEventListener('mousemove', onMove);
-    canvas.addEventListener('mouseleave', onLeave);
+    var onDocDown = function (e) {
+        if (e.target !== canvas) hide();
+    };
+
+    on(canvas, 'pointermove', onMove);
+    on(canvas, 'pointerdown', onMove);
+    on(canvas, 'pointerleave', onLeave);
+    on(canvas, 'pointercancel', hide);
+    on(document, 'pointerdown', onDocDown);
+    canvas._ttCleanup = cleanup;
 }
 
 function drawChart(points, fmtPrice) {
@@ -778,7 +847,8 @@ function drawChart(points, fmtPrice) {
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
     var width = rect.width, height = rect.height;
-    var padding = { top: 20, right: 20, bottom: 40, left: 70 };
+    var isMobile = width < 520;
+    var padding = { top: 16, right: isMobile ? 10 : 20, bottom: isMobile ? 32 : 40, left: isMobile ? 48 : 70 };
     var chartWidth = width - padding.left - padding.right;
     var chartHeight = height - padding.top - padding.bottom;
     var prices = points.map(function (p) { return p[1]; });
@@ -792,8 +862,8 @@ function drawChart(points, fmtPrice) {
     var labelColor = styles.getPropertyValue('--text-secondary').trim() || '#64748b';
     var gridColor = 'rgba(148, 163, 184, 0.15)';
     ctx.clearRect(0, 0, width, height);
-    ctx.font = '11px -apple-system, sans-serif';
-    var gridLines = 5;
+    ctx.font = (isMobile ? '10px' : '11px') + ' -apple-system, sans-serif';
+    var gridLines = isMobile ? 4 : 5;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (var i = 0; i <= gridLines; i++) {
@@ -802,9 +872,9 @@ function drawChart(points, fmtPrice) {
         ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(padding.left, y); ctx.lineTo(width - padding.right, y); ctx.stroke();
         ctx.fillStyle = labelColor;
-        ctx.fillText(fmtPrice(price), padding.left - 10, y);
+        ctx.fillText(isMobile ? compactPrice(usdTo(price)) : fmtPrice(price), padding.left - 6, y);
     }
-    var dateLabels = 6;
+    var dateLabels = Math.max(2, Math.min(6, Math.floor(chartWidth / 70)));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (var t = 0; t <= dateLabels; t++) {
@@ -814,7 +884,7 @@ function drawChart(points, fmtPrice) {
         ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x, padding.top); ctx.lineTo(x, height - padding.bottom); ctx.stroke();
         ctx.fillStyle = labelColor;
-        ctx.fillText(date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), x, height - padding.bottom + 10);
+        ctx.fillText(date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), x, height - padding.bottom + 8);
     }
     function getX(i) { return padding.left + (chartWidth * i / (points.length - 1)); }
     function getY(p) { return padding.top + chartHeight - (chartHeight * (p - minPrice) / priceRange); }
@@ -844,7 +914,8 @@ function drawFxChart(points, fmtPrice) {
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
     var width = rect.width, height = rect.height;
-    var padding = { top: 20, right: 20, bottom: 40, left: 70 };
+    var isMobile = width < 520;
+    var padding = { top: 16, right: isMobile ? 10 : 20, bottom: isMobile ? 32 : 40, left: isMobile ? 48 : 70 };
     var chartWidth = width - padding.left - padding.right;
     var chartHeight = height - padding.top - padding.bottom;
     var prices = points.map(function (p) { return p[1]; });
@@ -858,8 +929,8 @@ function drawFxChart(points, fmtPrice) {
     var labelColor = styles.getPropertyValue('--text-secondary').trim() || '#64748b';
     var gridColor = 'rgba(148, 163, 184, 0.15)';
     ctx.clearRect(0, 0, width, height);
-    ctx.font = '11px -apple-system, sans-serif';
-    var gridLines = 5;
+    ctx.font = (isMobile ? '10px' : '11px') + ' -apple-system, sans-serif';
+    var gridLines = isMobile ? 4 : 5;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (var i = 0; i <= gridLines; i++) {
@@ -868,9 +939,9 @@ function drawFxChart(points, fmtPrice) {
         ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(padding.left, y); ctx.lineTo(width - padding.right, y); ctx.stroke();
         ctx.fillStyle = labelColor;
-        ctx.fillText(fmtPrice(price), padding.left - 10, y);
+        ctx.fillText(fmtPrice(price), padding.left - 6, y);
     }
-    var dateLabels = 6;
+    var dateLabels = Math.max(2, Math.min(6, Math.floor(chartWidth / 70)));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (var t = 0; t <= dateLabels; t++) {
@@ -880,7 +951,7 @@ function drawFxChart(points, fmtPrice) {
         ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x, padding.top); ctx.lineTo(x, height - padding.bottom); ctx.stroke();
         ctx.fillStyle = labelColor;
-        ctx.fillText(date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), x, height - padding.bottom + 10);
+        ctx.fillText(date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), x, height - padding.bottom + 8);
     }
     function getX(i) { return padding.left + (chartWidth * i / (points.length - 1)); }
     function getY(p) { return padding.top + chartHeight - (chartHeight * (p - minPrice) / priceRange); }
@@ -896,11 +967,12 @@ function drawFxChart(points, fmtPrice) {
     ctx.moveTo(getX(0), getY(prices[0]));
     for (var b = 1; b < points.length; b++) ctx.lineTo(getX(b), getY(prices[b]));
     ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+    var dotR = isMobile ? 2.5 : 3;
     for (var m = 0; m < points.length; m++) {
         var mx = getX(m);
         var my = getY(prices[m]);
         ctx.beginPath();
-        ctx.arc(mx, my, 3, 0, Math.PI * 2);
+        ctx.arc(mx, my, dotR, 0, Math.PI * 2);
         ctx.fillStyle = lineColor;
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
