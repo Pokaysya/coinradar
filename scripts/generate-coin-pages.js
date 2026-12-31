@@ -38,8 +38,15 @@ function shell(opts) {
     '<meta property="og:description" content="' + esc(opts.desc) + '">\n' +
     '<meta property="og:url" content="' + esc(opts.canonical) + '">\n' +
     '<meta property="og:locale" content="ru_RU">\n' +
+    '<link rel="manifest" href="/manifest.json">\n' +
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n' +
+    '<meta name="apple-mobile-web-app-capable" content="yes">\n' +
+    '<meta name="mobile-web-app-capable" content="yes">\n' +
+    '<meta name="apple-mobile-web-app-status-bar-style" content="default">\n' +
+    '<meta name="apple-mobile-web-app-title" content="CoinRadar">\n' +
+    '<meta name="theme-color" content="#ffffff">\n' +
     '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'30\' fill=\'%23ffffff\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'20\' fill=\'none\' stroke=\'%233b82f6\' stroke-width=\'2\'/%3E%3Cline x1=\'32\' y1=\'32\' x2=\'32\' y2=\'6\' stroke=\'%2310b981\' stroke-width=\'3\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'3\' fill=\'%2310b981\'/%3E%3C/svg%3E">\n' +
-    '<link rel="stylesheet" href="/style.css?v=12">\n' +
+    '<link rel="stylesheet" href="/style.css?v=13">\n' +
     '</head>\n<body>\n' +
     '<header>\n<div class="header-inner">\n<div class="header-left"></div>\n' +
     '<a href="/" class="brand">\n<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>\n<h1>CoinRadar <span class="beta-badge">BETA</span></h1>\n</a>\n' +
@@ -72,7 +79,7 @@ function shell(opts) {
     '<section class="seo-block" aria-label="О сервисе">\n<h2>Курс криптовалют онлайн в реальном времени</h2>\n<p>CoinRadar — бесплатный сервис мониторинга криптовалют: актуальные курсы, графики и новости рынка.</p>\n</section>\n' +
     '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p></div></footer>\n' +
     '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
-    '<script src="/script.js?v=12"></script>\n</body>\n</html>\n';
+    '<script src="/script.js?v=13"></script>\n</body>\n</html>\n';
 }
 
 const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
@@ -82,7 +89,6 @@ function run() {
   const data = JSON.parse(fs.readFileSync('data.json', 'utf8'));
   let count = 0;
 
-  // Страницы монет
   const seenSlug = {};
   data.coins.forEach(function (c) {
     const slug = slugOf(c.symbol);
@@ -112,7 +118,6 @@ function run() {
     count++;
   });
 
-  // Страницы валют
   const usd = data.fx.usd_rub.toFixed(2);
   const eur = data.fx.eur_rub.toFixed(2);
   const fxPages = [
@@ -138,7 +143,6 @@ function run() {
     count++;
   });
 
-  // Страница новостей
   {
     const title = 'Новости криптовалют — ForkLog | CoinRadar';
     const desc = 'Свежие новости криптовалют и блокчейн-индустрии: регулирование, DeFi, NFT, майнинг и рыночная аналитика. Источник: ForkLog.';
