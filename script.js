@@ -1,4 +1,4 @@
-console.log('CoinRadar script v8 loaded');
+console.log('CoinRadar script v9 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -319,8 +319,7 @@ function displayCryptoData() {
         });
         row.addEventListener('click', function (e) {
             if (!e.target.classList.contains('watchlist-star')) {
-                history.pushState(null, '', '/' + crypto.symbol.toLowerCase());
-                openCoinPage(crypto.id);
+                openCoinAndPush(crypto.id);
             }
         });
     });
@@ -381,7 +380,7 @@ function displayLeaders() {
             var letter = (c.symbol || '?').toUpperCase()[0];
             var bg = colorForSymbol(c.symbol);
             var icon = '<img class="leader-icon" src="' + c.image + '" alt="' + c.name + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=&quot;leader-icon-fallback&quot; style=&quot;background:' + bg + '&quot;>' + letter + '</div>\'">';
-            return '<div class="leader-item" onclick="openCoinPage(\'' + c.id + '\')">' + icon +
+            return '<div class="leader-item" onclick="openCoinAndPush(\'' + c.id + '\')">' + icon +
                 '<span class="leader-name">' + c.name + ' (' + c.symbol.toUpperCase() + ')</span>' +
                 '<span class="leader-change ' + cls + '">' + sign + c.price_change_percentage_24h.toFixed(2) + '%</span></div>';
         }).join('');
@@ -476,6 +475,13 @@ document.getElementById('watchlistToggle').addEventListener('click', function ()
 
 function coinPriceFmt(p) { return formatPrice(usdTo(p)); }
 function fxPriceFmt(p) { return p.toFixed(2); }
+
+// Открывает монету И обновляет адрес в строке браузера (/strk, /btc...)
+function openCoinAndPush(id) {
+    var coin = findById(id);
+    if (coin) history.pushState(null, '', '/' + coin.symbol.toLowerCase());
+    openCoinPage(id);
+}
 
 async function openCoinPage(id) {
     currentCoinId = id;
