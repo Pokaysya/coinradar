@@ -1,4 +1,4 @@
-console.log('CoinRadar script v11 loaded');
+console.log('CoinRadar script v12 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -33,6 +33,9 @@ function usdTo(v) {
 }
 function iconUrl(symbol) {
     return 'https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/' + String(symbol || '').toLowerCase() + '.png';
+}
+function slugOf(symbol) {
+    return String(symbol || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
 }
 function symOf(c) { return String((c && c.symbol) || '').toUpperCase(); }
 function showToast(msg) {
@@ -234,7 +237,6 @@ function processData(data) {
             current_price: c.current_price, price_change_percentage_24h: c.price_change_percentage_24h,
             price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
             market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
-            // c.image = '/icons/btc.png' если скачано, иначе null
             image: c.image || null
         };
     });
@@ -248,6 +250,22 @@ function renderFx() {
     if (!fxRates) return;
     document.getElementById('fxUsdRub').textContent = fxRates.usd_rub.toFixed(2);
     document.getElementById('fxEurRub').textContent = fxRates.eur_rub.toFixed(2);
+}
+
+function loadCoinIconInto(iconId, sources, name) {
+    if (!sources.length) return;
+    var si = 0;
+    var img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = function () {
+        var icon = document.getElementById(iconId);
+        if (icon) icon.outerHTML = '<img class="crypto-img" src="' + img.src + '" alt="' + name + '" referrerpolicy="no-referrer">';
+    };
+    img.onerror = function () {
+        si++;
+        if (si < sources.length) img.src = sources[si];
+    };
+    img.src = sources[0];
 }
 
 function displayCryptoData() {
@@ -290,7 +308,6 @@ function displayCryptoData() {
             '<div class="crypto-rank">' + (crypto.market_cap_rank || '-') + '</div>' +
             '<div class="crypto-icon" style="background:' + bg + ';" id="icon-' + crypto.id + '">' + letter + '</div>' +
             '<span><strong>' + crypto.name + '</strong> <span style="color: var(--text-secondary);">' + crypto.symbol.toUpperCase() + '</span></span>';
-        // Цепочка: локальный /icons/X.png → spothq → кружок с буквой
         var sources = [];
         if (crypto.image) sources.push(crypto.image);
         sources.push(iconUrl(crypto.symbol));
@@ -322,22 +339,6 @@ function displayCryptoData() {
     attachSparklineTooltips();
     updateSortArrows();
     updateLoadMore();
-}
-function loadCoinIconInto(iconId, sources, name) {
-    if (!sources.length) return;
-    var si = 0;
-    var img = new Image();
-    img.referrerPolicy = 'no-referrer';
-    img.onload = function () {
-        var icon = document.getElementById(iconId);
-        if (icon) icon.outerHTML = '<img class="crypto-img" src="' + img.src + '" alt="' + name + '" referrerpolicy="no-referrer">';
-    };
-    img.onerror = function () {
-        si++;
-        if (si < sources.length) img.src = sources[si];
-        // Если источники кончились — кружок с буквой остаётся (его никто не заменит)
-    };
-    img.src = sources[0];
 }
 function updateSortArrows() {
     document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th, i) {
@@ -511,7 +512,7 @@ function fxPriceFmt(p) { return p.toFixed(2); }
 
 function openCoinAndPush(id) {
     var coin = findById(id);
-    if (coin) history.pushState(null, '', '/' + coin.symbol.toLowerCase());
+    if (coin) history.pushState(null, '', '/' + slugOf(coin.symbol) + '/');
     openCoinPage(id);
 }
 
@@ -562,14 +563,13 @@ function renderCoinPage(details) {
     var savedDesc = (document.getElementById('coinDesc') || {}).textContent || '';
     var letter = (details.symbol || '?').toUpperCase()[0];
     var bg = colorForSymbol(details.symbol);
-    // Цепочка: /icons/X.png → spothq → кружок
     var sources = [];
     if (details.image) sources.push(details.image);
     sources.push(iconUrl(details.symbol));
     var imgSrc = sources[0];
     document.getElementById('coinContent').innerHTML =
         '<div class="coin-header">' +
-        '<img class="coin-header-img" src="' + imgSrc + '" data-fb="' + (sources[1] || '') + '" data-bg="' + bg + '" data-letter="' + letter + '" alt="' + details.name + '" referrerpolicy="no-referrer">' +
+        '<img class="coin-header-img" src="' + imgSrc + '" alt="' + details.name + '" referrerpolicy="no-referrer">' +
         '<div><h2>' + details.name + ' <span class="symbol">' + details.symbol.toUpperCase() + '</span></h2>' +
         '<p style="color: var(--text-secondary); font-size: 0.9em;">Ранг #' + details.market_cap_rank + '</p></div></div>' +
         contractHtml +
@@ -1090,7 +1090,7 @@ function parseRoute() {
     var view = params.get('view');
     if (view === 'news') return { type: 'news' };
     if (fx === 'usd-rub' || fx === 'eur-rub') return { type: 'fx', pair: fx };
-    if (coin) return { type: 'coin', symbol: String(coin).toLowerCase() };
+    if (coin) return { type: 'coin', symbol: slugOf(coin) };
     var path = window.location.pathname.replace(/^\//, '').replace(/\/$/, '');
     if (path === 'news') return { type: 'news' };
     if (path === 'usd-rub' || path === 'eur-rub') return { type: 'fx', pair: path };
@@ -1118,7 +1118,7 @@ async function handleRoute() {
         document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
         var mbtn2 = document.querySelector('.nav-btn[data-view="market"]');
         if (mbtn2) mbtn2.classList.add('active');
-        var coin = currentData.find(function (c) { return c.symbol.toLowerCase() === route.symbol; });
+        var coin = currentData.find(function (c) { return slugOf(c.symbol) === route.symbol; });
         if (coin) {
             openCoinPage(coin.id);
         } else {
