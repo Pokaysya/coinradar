@@ -1,4 +1,4 @@
-console.log('CoinRadar script v13 loaded');
+console.log('CoinRadar script v14 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -18,6 +18,10 @@ var newsLoaded = false;
 var allNewsItems = [];
 var serverDesc = null;
 var serverDescPromise = null;
+var LIVE_STALE_MS = 45 * 60 * 1000;
+var LIVE_RETRY_MS = 10 * 60 * 1000;
+var liveBusy = false;
+var lastLiveTry = 0;
 
 var currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 var globalTooltip = document.getElementById('tooltip');
@@ -245,6 +249,76 @@ function getServerDescriptions() {
             .catch(function () { serverDesc = {}; return serverDesc; });
     }
     return serverDescPromise;
+}
+
+// Если GitHub-крон пропустил обновление и data.json устарел (>45 мин),
+// сайт сам тихо тянет живые котировки. При свежих данных — ноль запросов.
+async function tryLiveRefresh() {
+    if (liveBusy) return;
+    if (dataTimestamp && (Date.now() - dataTimestamp) < LIVE_STALE_MS) return;
+    if ((Date.now() - lastLiveTry) < LIVE_RETRY_MS) return;
+    lastLiveTry = Date.now();
+    liveBusy = true;
+    try {
+        var r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=true&price_change_percentage=24h,7d');
+        if (!r.ok) throw new Error('http ' + r.status);
+        var arr = await r.json();
+        if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
+        var imgBySym = {};
+        currentData.forEach(function (c) { imgBySym[symOf(c)] = c.image; });
+        currentData = arr.map(function (c) {
+            return {
+                id: c.id, symbol: c.symbol, name: c.name, market_cap_rank: c.market_cap_rank,
+                current_price: c.current_price,
+                price_change_percentage_24h: c.price_change_percentage_24h,
+                price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
+                market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
+                image: imgBySym[String(c.symbol).toUpperCase()] || null
+            };
+        });
+        leadersBase = currentData.slice(0, 100);
+        dataTimestamp = Date.now();
+        displayCryptoData();
+        displayLeaders();
+        try {
+            var fr = await fetch('https://open.er-api.com/v6/latest/USD');
+            var fj = await fr.json();
+            if (fj && fj.rates && fj.rates.RUB && fj.rates.EUR) {
+                fxRates = {
+                    usd_rub: fj.rates.RUB,
+                    eur_rub: fj.rates.RUB / fj.rates.EUR,
+                    eur_usd: (fj.rates.RUB / fj.rates.EUR) / fj.rates.RUB
+                };
+                renderFx();
+                displayCryptoData();
+            }
+        } catch (e) { }
+        if (document.getElementById('coinView').style.display === 'block' && currentCoinId) {
+            var c = findById(currentCoinId);
+            if (c) {
+                lastDetails = {
+                    name: c.name, symbol: c.symbol, market_cap_rank: c.market_cap_rank,
+                    image: c.image,
+                    links: { homepage: [], explorer: [], twitter_screen_name: '' },
+                    platforms: {},
+                    market_data: {
+                        current_price: { usd: c.current_price },
+                        price_change_percentage_24h: c.price_change_percentage_24h || 0,
+                        price_change_percentage_7d: c.price_change_percentage_7d_in_currency || 0,
+                        market_cap: { usd: c.market_cap }
+                    }
+                };
+                renderCoinPage(lastDetails);
+                var cached = getChartCache(currentCoinId, currentCoinDays);
+                if (cached) drawChart(cached, coinPriceFmt);
+            }
+        }
+        console.log('Live refresh applied (data was stale)');
+    } catch (e) {
+        console.log('Live refresh unavailable, keeping cached data');
+    } finally {
+        liveBusy = false;
+    }
 }
 
 function processData(data) {
@@ -699,7 +773,6 @@ async function loadDescription(id) {
     var el = document.getElementById('coinDesc');
     if (!el) return;
 
-    // 1. Серверный кэш (descriptions.json) — работает всегда, без VPN
     var server = await getServerDescriptions();
     if (currentCoinId !== id) return;
     var entry = server[id];
@@ -711,14 +784,12 @@ async function loadDescription(id) {
         return;
     }
 
-    // 2. Локальный кэш браузера
     try {
         var cache = JSON.parse(localStorage.getItem(DESC_CACHE_KEY) || '{}');
         var e = cache[id];
         if (e && (Date.now() - e.ts < DESC_TTL)) { showDescription(e.text, ''); return; }
     } catch (err) { }
 
-    // 3. Живой запрос (fallback для новых монет)
     try {
         var res = await fetch('https://api.coingecko.com/api/v3/coins/' + id + '?localization=true&tickers=false&market_data=false&community_data=false&developer_data=false');
         if (!res.ok) throw new Error('http ' + res.status);
@@ -750,8 +821,6 @@ function minMax(values) {
     return { min: min, max: max };
 }
 
-// Единый интерактив: мышь + палец (pointer events).
-// На таче тултип остаётся после отпускания пальца, скрывается при касании вне графика.
 function attachChartInteraction(canvas, fmtPrice) {
     var data = canvas._chartData;
     if (!data) return;
@@ -1204,9 +1273,11 @@ async function handleRoute() {
         if (mbtn3) mbtn3.classList.add('active');
         showMain();
     }
+    tryLiveRefresh();
 }
 
 window.addEventListener('popstate', handleRoute);
 
 initExtraUI();
 handleRoute();
+setInterval(tryLiveRefresh, 5 * 60 * 1000);
