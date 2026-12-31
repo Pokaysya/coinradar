@@ -2,18 +2,14 @@ const fs = require('fs');
 const path = require('path');
 
 const ICONS_DIR = 'icons';
-const FALLBACK_ICON = 'https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/';
 
 function ensureIconsDir() {
   if (!fs.existsSync(ICONS_DIR)) fs.mkdirSync(ICONS_DIR, { recursive: true });
 }
-
-// Превращает CoinGecko URL (обычно thumb) в large-версию
 function toLargeUrl(url) {
   if (!url) return null;
   return String(url).replace(/\/thumb\//, '/large/').replace(/\/small\//, '/large/');
 }
-
 async function downloadIcon(url, target) {
   if (!url) return false;
   try {
@@ -21,13 +17,45 @@ async function downloadIcon(url, target) {
     const r = await fetch(url);
     if (!r.ok) return false;
     const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length < 100) return false; // битая картинка
+    if (buf.length < 100) return false;
     fs.writeFileSync(tmp, buf);
     fs.renameSync(tmp, target);
     return true;
   } catch (e) {
     return false;
   }
+}
+function slugOf(sym) {
+  return String(sym || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+}
+function xmlEsc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+function buildSitemap(coins, tsIso) {
+  const urls = [
+    { loc: 'https://coinradar.ru/', chg: 'hourly', pr: '1.0' },
+    { loc: 'https://coinradar.ru/news/', chg: 'daily', pr: '0.9' },
+    { loc: 'https://coinradar.ru/usd-rub/', chg: 'daily', pr: '0.7' },
+    { loc: 'https://coinradar.ru/eur-rub/', chg: 'daily', pr: '0.7' }
+  ];
+  const seen = {};
+  urls.forEach(u => { seen[u.loc] = 1; });
+  coins.forEach(c => {
+    const s = slugOf(c.symbol);
+    const loc = 'https://coinradar.ru/' + s + '/';
+    if (s && !seen[loc]) {
+      seen[loc] = 1;
+      urls.push({ loc: loc, chg: 'daily', pr: '0.6' });
+    }
+  });
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+  urls.forEach(u => {
+    xml += '  <url>\n    <loc>' + xmlEsc(u.loc) + '</loc>\n    <lastmod>' + tsIso + '</lastmod>\n    <changefreq>' + u.chg + '</changefreq>\n    <priority>' + u.pr + '</priority>\n  </url>\n';
+  });
+  xml += '</urlset>\n';
+  return xml;
 }
 
 async function run() {
@@ -57,25 +85,14 @@ async function run() {
     const sym = String(c.symbol || '').toLowerCase();
     const target = path.join(ICONS_DIR, sym + '.png');
     const largeUrl = toLargeUrl(c.image);
-
     let imageField = null;
 
-    // Пытаемся скачать большую картинку
     if (largeUrl) {
       const ok = await downloadIcon(largeUrl, target);
-      if (ok) {
-        imageField = '/icons/' + sym + '.png';
-        downloaded++;
-      }
+      if (ok) { imageField = '/icons/' + sym + '.png'; downloaded++; }
     }
-
-    // Если не скачалось, но файл уже есть с прошлого раза — используем
-    if (!imageField && fs.existsSync(target)) {
-      imageField = '/icons/' + sym + '.png';
-      skipped++;
-    } else if (!imageField) {
-      failed++;
-    }
+    if (!imageField && fs.existsSync(target)) { imageField = '/icons/' + sym + '.png'; skipped++; }
+    else if (!imageField) { failed++; }
 
     coins.push({
       id: c.id,
@@ -90,12 +107,12 @@ async function run() {
       image: imageField || null
     });
 
-    // Не долбить CoinGecko CDN
     await new Promise(res => setTimeout(res, 80));
   }
 
+  const ts = Date.now();
   const data = {
-    ts: Date.now(),
+    ts: ts,
     fx: {
       usd_rub: fxData.rates.RUB,
       eur_rub: fxData.rates.RUB / fxData.rates.EUR
@@ -104,8 +121,10 @@ async function run() {
   };
 
   fs.writeFileSync('data.json', JSON.stringify(data, null, 2));
+  fs.writeFileSync('sitemap.xml', buildSitemap(coins, new Date(ts).toISOString()));
   console.log('Data saved:', coins.length, 'coins');
   console.log('Icons: downloaded=' + downloaded + ' reused=' + skipped + ' failed=' + failed);
+  console.log('sitemap.xml written');
 }
 
 run().catch(err => { console.error('Error:', err); process.exit(1); });
