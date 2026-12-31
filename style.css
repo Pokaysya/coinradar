@@ -250,6 +250,7 @@ tbody tr:hover { background: var(--border); }
 .stat-value.positive { color: var(--positive) !important; }
 .stat-value.negative { color: var(--negative) !important; }
 .update-time { font-size: 0.78em; color: var(--text-secondary); margin-top: 10px; }
+.desc-note { font-size: 0.78em; color: var(--text-secondary); margin-top: 6px; font-style: italic; }
 .contract-chip {
     display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
     background: var(--bg-secondary); border: 1px solid var(--border);
@@ -278,7 +279,7 @@ tbody tr:hover { background: var(--border); }
 .period-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .chart-container { position: relative; background: var(--bg-secondary); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 24px; }
 .chart-container h3 { color: var(--text-primary); margin-bottom: 16px; font-size: 1.1em; font-weight: 600; }
-.chart-container canvas { width: 100%; height: 320px; cursor: crosshair; display: block; }
+.chart-container canvas { width: 100%; height: 320px; cursor: crosshair; display: block; touch-action: pan-y; }
 .chart-crosshair {
     position: absolute; width: 1px; background: var(--accent);
     opacity: 0; pointer-events: none; z-index: 5;
@@ -384,4 +385,9 @@ footer { background: var(--bg-secondary); padding: 16px 0; text-align: center; c
     .post-article { padding: 20px; }
     .post-article h1 { font-size: 1.5em; }
     .contract-addr { max-width: 180px; }
+    .coin-details { padding: 16px; }
+    .chart-container { padding: 14px; }
+    .chart-container canvas { height: 240px; }
+    .chart-tooltip { font-size: 0.8em; padding: 6px 10px; }
+    .coin-stats, .fx-stats { grid-template-columns: 1fr 1fr; }
 }
