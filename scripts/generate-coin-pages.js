@@ -100,9 +100,12 @@ function run() {
       '<p>Цена ' + esc(c.name) + ' сегодня: <strong>' + esc(price) + '</strong>. Изменение за 24 часа: <strong>' + esc(ch24) + '</strong>, за 7 дней: <strong>' + esc(ch7) + '</strong>. Рыночная капитализация: <strong>' + esc(cap) + '</strong>, место в рейтинге: <strong>#' + esc(c.market_cap_rank || '-') + '</strong>.</p>\n' +
       '<p>Страница обновляется автоматически каждые 30 минут. Интерактивный график, описание и курс в выбранной валюте доступны в полной версии страницы.</p>\n</div>\n';
     const html = shell({
-      title: title, desc: desc,
+      title: title,
+      desc: desc,
       canonical: 'https://coinradar.ru/' + slug + '/',
-      coinStatic: staticHtml, fxStatic: EMPTY, newsStatic: LOADING_NEWS
+      coinStatic: staticHtml,
+      fxStatic: EMPTY,
+      newsStatic: LOADING_NEWS
     });
     fs.mkdirSync(slug, { recursive: true });
     fs.writeFileSync(path.join(slug, 'index.html'), html);
@@ -117,15 +120,18 @@ function run() {
     { slug: 'eur-rub', pair: 'EUR/RUB', name: 'Евро к российскому рублю', rate: eur }
   ];
   fxPages.forEach(function (p) {
-    const title = p.pair + — курс на сегодня: ' + p.rate + ' ₽ | CoinRadar';
+    const title = p.pair + ' — курс на сегодня: ' + p.rate + ' ₽ | CoinRadar';
     const desc = 'Текущий курс ' + p.pair + ': ' + p.rate + ' ₽. График курса за 7, 30 и 90 дней, история и динамика изменения на CoinRadar.';
     const staticHtml =
       '<div class="coin-static">\n<h1>' + esc(p.pair) + ' — ' + esc(p.name) + '</h1>\n' +
       '<p>Текущий курс: <strong>' + esc(p.rate) + ' ₽</strong>. На странице доступен график курса за 7, 30 и 90 дней с точными значениями по датам.</p>\n</div>\n';
     const html = shell({
-      title: title, desc: desc,
+      title: title,
+      desc: desc,
       canonical: 'https://coinradar.ru/' + p.slug + '/',
-      coinStatic: EMPTY, fxStatic: staticHtml, newsStatic: LOADING_NEWS
+      coinStatic: EMPTY,
+      fxStatic: staticHtml,
+      newsStatic: LOADING_NEWS
     });
     fs.mkdirSync(p.slug, { recursive: true });
     fs.writeFileSync(path.join(p.slug, 'index.html'), html);
@@ -141,9 +147,12 @@ function run() {
       '<div class="news-title">Новости криптовалют онлайн</div>' +
       '<div class="news-excerpt">Свежие материалы криптоиндустрии: регулирование, DeFi, NFT, майнинг и рыночная аналитика. Список обновляется в реальном времени.</div></div>';
     const html = shell({
-      title: title, desc: desc,
+      title: title,
+      desc: desc,
       canonical: 'https://coinradar.ru/news/',
-      coinStatic: EMPTY, fxStatic: EMPTY, newsStatic: staticHtml
+      coinStatic: EMPTY,
+      fxStatic: EMPTY,
+      newsStatic: staticHtml
     });
     fs.mkdirSync('news', { recursive: true });
     fs.writeFileSync(path.join('news', 'index.html'), html);
