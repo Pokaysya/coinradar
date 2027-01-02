@@ -306,10 +306,10 @@ footer { background: var(--bg-secondary); padding: var(--block-gap) 0; text-alig
     .news-grid { grid-template-columns: 1fr; }
     .post-article { padding: 20px; }
     .post-article h1 { font-size: 1.5em; }
-    .contract-chip { gap: 6px; padding: 8px 10px; }
+    .contract-chip { display: flex; width: 100%; gap: 6px; padding: 8px 10px; }
     .contract-net-label { display: none; }
     .contract-net { font-size: 0.72em; }
-    .contract-addr { max-width: none; font-size: 0.76em; }
+    .contract-addr { max-width: none; flex: 1 1 auto; font-size: 0.76em; }
     .contract-exp { font-size: 0.8em; }
     .coin-details { padding: 12px; }
     .chart-container { padding: 14px; }
