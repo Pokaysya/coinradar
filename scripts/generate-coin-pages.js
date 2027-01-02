@@ -24,6 +24,9 @@ function fmtChange(c) {
   return (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
 }
 
+const BADGE_UP = '<span class="leader-badge leader-badge-up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11.5 L6 7.5 L9 10 L14 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 4.5 H14 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+const BADGE_DOWN = '<span class="leader-badge leader-badge-down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 4.5 L6 8.5 L9 6 L14 11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 11.5 H14 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+
 function shell(opts) {
   return '<!DOCTYPE html>\n<html lang="ru">\n<head>\n' +
     '<meta charset="UTF-8">\n' +
@@ -46,7 +49,7 @@ function shell(opts) {
     '<meta name="apple-mobile-web-app-title" content="CoinRadar">\n' +
     '<meta name="theme-color" content="#ffffff">\n' +
     '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'30\' fill=\'%23ffffff\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'20\' fill=\'none\' stroke=\'%233b82f6\' stroke-width=\'2\'/%3E%3Cline x1=\'32\' y1=\'32\' x2=\'32\' y2=\'6\' stroke=\'%2310b981\' stroke-width=\'3\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'3\' fill=\'%2310b981\'/%3E%3C/svg%3E">\n' +
-    '<link rel="stylesheet" href="/style.css?v=15">\n' +
+    '<link rel="stylesheet" href="/style.css?v=16">\n' +
     '</head>\n<body>\n' +
     '<header>\n<div class="header-inner">\n<div class="header-left"></div>\n' +
     '<a href="/" class="brand">\n<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>\n<h1>CoinRadar <span class="beta-badge">BETA</span></h1>\n</a>\n' +
@@ -59,7 +62,7 @@ function shell(opts) {
     '<nav class="main-nav" aria-label="Основная навигация">\n<button class="nav-btn active" data-view="market">Рынок</button>\n<button class="nav-btn" data-view="news">Новости</button>\n</nav>\n' +
     '<p class="subtitle">Мониторинг криптовалют в реальном времени</p>\n</header>\n' +
     '<main class="container">\n<section id="view-market" class="view active">\n' +
-    '<div class="leaders-section">\n<div class="leaders-block"><h3>🟢 Лидеры роста</h3><div id="topGainers" class="leaders-list"></div></div>\n<div class="leaders-block"><h3>🔴 Лидеры падения</h3><div id="topLosers" class="leaders-list"></div></div>\n</div>\n' +
+    '<div class="leaders-section">\n<div class="leaders-block"><h3>' + BADGE_UP + 'Лидеры роста</h3><div id="topGainers" class="leaders-list"></div></div>\n<div class="leaders-block"><h3>' + BADGE_DOWN + 'Лидеры падения</h3><div id="topLosers" class="leaders-list"></div></div>\n</div>\n' +
     '<div class="search-box">\n<div class="search-input-wrap"><input type="text" id="searchInput" placeholder="🔍 Найти монету (например, Bitcoin или BTC)..."><button id="clearSearch" class="clear-search-btn" aria-label="Очистить" style="display:none;">✕</button></div>\n<button id="watchlistToggle" class="watchlist-btn">⭐ Избранное</button>\n</div>\n' +
     '<div id="mainView" class="table-container">\n<table id="cryptoTable">\n<thead><tr>\n' +
     '<th data-col="name"><span class="th-inner">Монета <span class="sort-arrow">⇅</span></span></th>\n' +
@@ -79,7 +82,7 @@ function shell(opts) {
     '<section class="seo-block" aria-label="О сервисе">\n<h2>Курс криптовалют онлайн в реальном времени</h2>\n<p>CoinRadar — бесплатный сервис мониторинга криптовалют: актуальные курсы, графики и новости рынка.</p>\n</section>\n' +
     '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p></div></footer>\n' +
     '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
-    '<script src="/script.js?v=15"></script>\n</body>\n</html>\n';
+    '<script src="/script.js?v=16"></script>\n</body>\n</html>\n';
 }
 
 const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
