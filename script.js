@@ -1,4 +1,4 @@
-console.log('CoinRadar script v21 loaded');
+console.log('CoinRadar script v22 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
