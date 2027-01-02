@@ -85,6 +85,20 @@ async function run() {
 
   const fxData = await fetchJsonRetry('https://open.er-api.com/v6/latest/USD', 3, 15000);
 
+  // Контракты всех монет одним запросом
+  let platformById = {};
+  try {
+    const list = await fetchJsonRetry('https://api.coingecko.com/api/v3/coins/list?include_platform=true', 3, 15000);
+    if (Array.isArray(list)) {
+      list.forEach(item => {
+        if (item && item.id && item.platforms && typeof item.platforms === 'object') platformById[item.id] = item.platforms;
+      });
+    }
+    console.log('Platforms loaded for', Object.keys(platformById).length, 'coins');
+  } catch (e) {
+    console.log('Platforms list unavailable:', e.message);
+  }
+
   let downloaded = 0, reused = 0, failed = 0;
   const coins = [];
 
@@ -110,6 +124,7 @@ async function run() {
       price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
       market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
       ath: c.ath, ath_change_percentage: c.ath_change_percentage, ath_date: c.ath_date,
+      platforms: platformById[c.id] || {},
       image: imageField || null
     });
   }
