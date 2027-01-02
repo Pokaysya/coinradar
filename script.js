@@ -1,4 +1,4 @@
-console.log('CoinRadar script v25 loaded');
+console.log('CoinRadar script v26 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -642,7 +642,7 @@ function renderCoinPage(details) {
     var md = details.market_data;
     var contract = getContractInfo(details);
     var contractHtml = contract
-        ? '<div class="contract-chip"><span class="contract-net">Контракт · <b>' + escHtml(contract.network) + '</b></span>' +
+        ? '<div class="contract-chip"><span class="contract-net"><span class="contract-net-label">Контракт · </span><b>' + escHtml(contract.network) + '</b></span>' +
           '<span class="contract-addr" data-full="' + escHtml(contract.address) + '" title="Клик — скопировать" onclick="copyContract(this)">' + escHtml(shortAddr(contract.address)) + '</span>' +
           (contract.explorerUrl ? '<a class="contract-exp" href="' + contract.explorerUrl + '" target="_blank" rel="noopener">🔗 ' + escHtml(contract.explorerName) + '</a>' : '') + '</div>'
         : '<div class="contract-none">Нативный токен — не имеет адреса контракта</div>';
