@@ -122,7 +122,7 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
 .watchlist-btn { padding: 12px 20px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); cursor: pointer; font-size: 0.95em; white-space: nowrap; transition: all 0.2s ease; }
 .watchlist-btn:hover, .watchlist-btn.active { border-color: var(--accent); background: var(--accent); color: white; }
 .table-container { background: var(--bg-card); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 thead { background: var(--bg-secondary); }
 th { padding: 14px 16px; text-align: left; font-weight: 600; color: var(--text-secondary); border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; font-size: 0.9em; text-transform: uppercase; letter-spacing: 0.5px; transition: color 0.2s; }
 th:hover { color: var(--accent); }
@@ -131,6 +131,7 @@ th.sorted { color: var(--accent); }
 .sort-arrow { font-size: 0.8em; opacity: 0.4; transition: opacity 0.2s; flex-shrink: 0; }
 th.sorted .sort-arrow { opacity: 1; }
 td { padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 0.95em; }
+#cryptoTable tbody tr:last-child td { border-bottom: none; }
 #cryptoTable th:nth-child(1), #cryptoTable td:nth-child(1) { width: 240px; }
 #cryptoTable th:nth-child(2), #cryptoTable td:nth-child(2) { width: 120px; }
 #cryptoTable th:nth-child(3), #cryptoTable td:nth-child(3) { width: 90px; }
@@ -231,7 +232,6 @@ footer { background: var(--bg-secondary); padding: var(--block-gap) 0; text-alig
 .load-more-wrap { display: flex; justify-content: center; padding: var(--block-gap) 0 0; }
 .load-more-btn { padding: 10px 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); cursor: pointer; font-size: 0.95em; transition: border-color .2s; }
 .load-more-btn:hover { border-color: var(--accent); }
-/* Pull-to-refresh: круглый индикатор в освободившемся зазоре над контентом */
 .ptr-indicator {
     position: fixed; top: 0; left: 50%;
     transform: translate(-50%, -130px);
@@ -270,7 +270,6 @@ footer { background: var(--bg-secondary); padding: var(--block-gap) 0; text-alig
 .ptr-indicator.ready .ptr-text, .ptr-indicator.refreshing .ptr-text { color: var(--accent); border-color: var(--accent); }
 .ptr-indicator.done .ptr-text { color: var(--positive); border-color: var(--positive); }
 @keyframes ptrspin { to { transform: rotate(360deg); } }
-/* iOS install hint */
 .ios-hint { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg-secondary); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25); z-index: 1500; display: flex; gap: 12px; align-items: flex-start; transform: translateY(140%); opacity: 0; transition: transform 0.35s ease, opacity 0.3s ease; max-width: 480px; margin: 0 auto; }
 .ios-hint.show { transform: translateY(0); opacity: 1; }
 .ios-hint-icon { width: 40px; height: 40px; border-radius: 9px; flex-shrink: 0; background: #0a0e1a; display: flex; align-items: center; justify-content: center; }
