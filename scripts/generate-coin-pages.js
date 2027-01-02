@@ -1,136 +1,169 @@
 const fs = require('fs');
-const zlib = require('zlib');
+const path = require('path');
 
-// ---- минимальный PNG-энкодер ----
-var CRC_TABLE = (function () {
-  var t = new Uint32Array(256);
-  for (var n = 0; n < 256; n++) {
-    var c = n;
-    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-function crc32(buf) {
-  var c = 0xFFFFFFFF;
-  for (var i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
+function slugOf(sym) {
+  return String(sym || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
 }
-function chunk(type, data) {
-  var len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-  var td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  var crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function encodePNG(w, h, rgba) {
-  var sig = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-  var ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
-  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  var raw = Buffer.alloc((w * 4 + 1) * h);
-  for (var y = 0; y < h; y++) {
-    raw[y * (w * 4 + 1)] = 0;
-    rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
-  }
-  var idat = zlib.deflateSync(raw, { level: 9 });
-  return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
+function fmtPrice(p) {
+  if (p == null || isNaN(p)) return '-';
+  if (p >= 1) return '$' + p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return '$' + p.toFixed(6);
+}
+function fmtCap(m) {
+  if (!m) return '-';
+  if (m >= 1e12) return '$' + (m / 1e12).toFixed(2) + 'T';
+  if (m >= 1e9) return '$' + (m / 1e9).toFixed(2) + 'B';
+  if (m >= 1e6) return '$' + (m / 1e6).toFixed(2) + 'M';
+  return '$' + m.toLocaleString();
+}
+function fmtChange(c) {
+  if (c == null || isNaN(c)) return '0.00%';
+  return (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
 }
 
-// ---- тёмный радар: фон #0a0e1a, ярко-синие кольца, зелёная стрелка ----
-var BG = [10, 14, 26];
-var BLUE = [96, 165, 250];
-var GREEN = [52, 211, 153];
-
-function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
-function distToSegment(px, py, x1, y1, x2, y2) {
-  var dx = x2 - x1, dy = y2 - y1;
-  var t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
-  t = Math.max(0, Math.min(1, t));
-  var cx = x1 + t * dx, cy = y1 + t * dy;
-  return Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+function shell(opts) {
+  return '<!DOCTYPE html>\n<html lang="ru">\n<head>\n' +
+    '<meta charset="UTF-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
+    '<title>' + esc(opts.title) + '</title>\n' +
+    '<meta name="description" content="' + esc(opts.desc) + '">\n' +
+    '<meta name="robots" content="index, follow">\n' +
+    '<link rel="canonical" href="' + esc(opts.canonical) + '">\n' +
+    '<meta property="og:type" content="website">\n' +
+    '<meta property="og:site_name" content="CoinRadar">\n' +
+    '<meta property="og:title" content="' + esc(opts.title) + '">\n' +
+    '<meta property="og:description" content="' + esc(opts.desc) + '">\n' +
+    '<meta property="og:url" content="' + esc(opts.canonical) + '">\n' +
+    '<meta property="og:locale" content="ru_RU">\n' +
+    '<link rel="manifest" href="/manifest.json">\n' +
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n' +
+    '<meta name="apple-mobile-web-app-capable" content="yes">\n' +
+    '<meta name="mobile-web-app-capable" content="yes">\n' +
+    '<meta name="apple-mobile-web-app-status-bar-style" content="default">\n' +
+    '<meta name="apple-mobile-web-app-title" content="CoinRadar">\n' +
+    '<meta name="theme-color" content="#ffffff">\n' +
+    '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'30\' fill=\'%23ffffff\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'20\' fill=\'none\' stroke=\'%233b82f6\' stroke-width=\'2\'/%3E%3Cline x1=\'32\' y1=\'32\' x2=\'32\' y2=\'6\' stroke=\'%2310b981\' stroke-width=\'3\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'3\' fill=\'%2310b981\'/%3E%3C/svg%3E">\n' +
+    '<link rel="stylesheet" href="/style.css?v=15">\n' +
+    '</head>\n<body>\n' +
+    '<header>\n<div class="header-inner">\n<div class="header-left"></div>\n' +
+    '<a href="/" class="brand">\n<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>\n<h1>CoinRadar <span class="beta-badge">BETA</span></h1>\n</a>\n' +
+    '<div class="header-right">\n<div class="header-controls">\n' +
+    '<a href="/usd-rub" class="fx-card"><span class="fx-pair">USD/RUB</span><span class="fx-value" id="fxUsdRub">—</span></a>\n' +
+    '<a href="/eur-rub" class="fx-card"><span class="fx-pair">EUR/RUB</span><span class="fx-value" id="fxEurRub">—</span></a>\n' +
+    '<select id="currencySelect" aria-label="Валюта отображения"><option value="usd">USD $</option><option value="eur">EUR €</option><option value="rub">RUB ₽</option></select>\n' +
+    '<button id="themeToggle" class="theme-btn" aria-label="Переключить тему">🌙</button>\n' +
+    '</div>\n</div>\n</div>\n' +
+    '<nav class="main-nav" aria-label="Основная навигация">\n<button class="nav-btn active" data-view="market">Рынок</button>\n<button class="nav-btn" data-view="news">Новости</button>\n</nav>\n' +
+    '<p class="subtitle">Мониторинг криптовалют в реальном времени</p>\n</header>\n' +
+    '<main class="container">\n<section id="view-market" class="view active">\n' +
+    '<div class="leaders-section">\n<div class="leaders-block"><h3>🟢 Лидеры роста</h3><div id="topGainers" class="leaders-list"></div></div>\n<div class="leaders-block"><h3>🔴 Лидеры падения</h3><div id="topLosers" class="leaders-list"></div></div>\n</div>\n' +
+    '<div class="search-box">\n<div class="search-input-wrap"><input type="text" id="searchInput" placeholder="🔍 Найти монету (например, Bitcoin или BTC)..."><button id="clearSearch" class="clear-search-btn" aria-label="Очистить" style="display:none;">✕</button></div>\n<button id="watchlistToggle" class="watchlist-btn">⭐ Избранное</button>\n</div>\n' +
+    '<div id="mainView" class="table-container">\n<table id="cryptoTable">\n<thead><tr>\n' +
+    '<th data-col="name"><span class="th-inner">Монета <span class="sort-arrow">⇅</span></span></th>\n' +
+    '<th data-col="price"><span class="th-inner">Цена <span class="sort-arrow">⇅</span></span></th>\n' +
+    '<th data-col="change24"><span class="th-inner">24ч % <span class="sort-arrow">⇅</span></span></th>\n' +
+    '<th data-col="change7"><span class="th-inner">7д % <span class="sort-arrow">⇅</span></span></th>\n' +
+    '<th><span class="th-inner">График 7д</span></th>\n' +
+    '<th data-col="marketCap"><span class="th-inner">Капитализация <span class="sort-arrow">⇅</span></span></th>\n' +
+    '<th><span class="th-inner">⭐</span></th>\n' +
+    '</tr></thead>\n<tbody id="cryptoList"><tr><td colspan="7" class="loading">Загрузка данных...</td></tr></tbody>\n</table>\n</div>\n' +
+    '<div id="coinView" class="coin-details" style="display:none;">\n<button id="backButton" class="back-btn">← Назад к списку</button>\n<div id="coinContent">' + opts.coinStatic + '</div>\n</div>\n' +
+    '<div id="fxView" class="coin-details" style="display:none;">\n<button id="backToMarket" class="back-btn">← Назад к рынку</button>\n<div id="fxContent">' + opts.fxStatic + '</div>\n</div>\n' +
+    '</section>\n' +
+    '<section id="view-news" class="view">\n<div class="section-header"><h2>Новости криптоиндустрии</h2><p class="section-desc">ForkLog</p></div>\n<div id="newsList" class="news-grid">' + opts.newsStatic + '</div>\n</section>\n' +
+    '<section id="view-article" class="view">\n<button id="backToNews" class="back-btn">← Назад к новостям</button>\n<article id="articleContent" class="post-article"></article>\n</section>\n' +
+    '</main>\n' +
+    '<section class="seo-block" aria-label="О сервисе">\n<h2>Курс криптовалют онлайн в реальном времени</h2>\n<p>CoinRadar — бесплатный сервис мониторинга криптовалют: актуальные курсы, графики и новости рынка.</p>\n</section>\n' +
+    '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p></div></footer>\n' +
+    '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
+    '<script src="/script.js?v=15"></script>\n</body>\n</html>\n';
 }
 
-function drawIcon(size) {
-  var buf = Buffer.alloc(size * size * 4);
-  var k = size / 64;
-  var cx = 32 * k, cy = 32 * k;
-  var rings = [
-    { r: 28 * k, a: 0.45 },
-    { r: 18 * k, a: 0.65 },
-    { r: 8 * k, a: 0.95 }
+const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
+const EMPTY = '';
+
+function run() {
+  const data = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+  let count = 0;
+
+  const seenSlug = {};
+  data.coins.forEach(function (c) {
+    const slug = slugOf(c.symbol);
+    if (!slug || seenSlug[slug]) return;
+    seenSlug[slug] = 1;
+    const sym = String(c.symbol).toUpperCase();
+    const price = fmtPrice(c.current_price);
+    const ch24 = fmtChange(c.price_change_percentage_24h);
+    const ch7 = fmtChange(c.price_change_percentage_7d_in_currency);
+    const cap = fmtCap(c.market_cap);
+    const title = c.name + ' (' + sym + ') — цена, график и капитализация | CoinRadar';
+    const desc = 'Цена ' + c.name + ' (' + sym + ') сегодня: ' + price + '. Изменение за 24 часа: ' + ch24 + ', за 7 дней: ' + ch7 + '. Капитализация: ' + cap + '. Ранг: #' + (c.market_cap_rank || '-') + '. График и актуальные данные на CoinRadar.';
+    const staticHtml =
+      '<div class="coin-static">\n<h1>' + esc(c.name) + ' (' + esc(sym) + ')</h1>\n' +
+      '<p>Цена ' + esc(c.name) + ' сегодня: <strong>' + esc(price) + '</strong>. Изменение за 24 часа: <strong>' + esc(ch24) + '</strong>, за 7 дней: <strong>' + esc(ch7) + '</strong>. Рыночная капитализация: <strong>' + esc(cap) + '</strong>, место в рейтинге: <strong>#' + esc(c.market_cap_rank || '-') + '</strong>.</p>\n' +
+      '<p>Страница обновляется автоматически каждые 30 минут. Интерактивный график, описание и курс в выбранной валюте доступны в полной версии страницы.</p>\n</div>\n';
+    const html = shell({
+      title: title,
+      desc: desc,
+      canonical: 'https://coinradar.ru/' + slug + '/',
+      coinStatic: staticHtml,
+      fxStatic: EMPTY,
+      newsStatic: LOADING_NEWS
+    });
+    fs.mkdirSync(slug, { recursive: true });
+    fs.writeFileSync(path.join(slug, 'index.html'), html);
+    count++;
+  });
+
+  const usd = data.fx.usd_rub.toFixed(2);
+  const eur = data.fx.eur_rub.toFixed(2);
+  const fxPages = [
+    { slug: 'usd-rub', pair: 'USD/RUB', name: 'Доллар США к российскому рублю', rate: usd },
+    { slug: 'eur-rub', pair: 'EUR/RUB', name: 'Евро к российскому рублю', rate: eur }
   ];
-  var ringHalf = Math.max(0.9, 1.1 * k);
-  var sweepHalf = Math.max(1.1, 1.4 * k);
-  var dots = [
-    { x: 32 * k, y: 32 * k, r: 2.8 * k, c: GREEN },
-    { x: 44 * k, y: 22 * k, r: 2.4 * k, c: GREEN },
-    { x: 22 * k, y: 40 * k, r: 2.4 * k, c: BLUE }
-  ];
+  fxPages.forEach(function (p) {
+    const title = p.pair + ' — курс на сегодня: ' + p.rate + ' ₽ | CoinRadar';
+    const desc = 'Текущий курс ' + p.pair + ': ' + p.rate + ' ₽. График курса за 7, 30 и 90 дней, история и динамика изменения на CoinRadar.';
+    const staticHtml =
+      '<div class="coin-static">\n<h1>' + esc(p.pair) + ' — ' + esc(p.name) + '</h1>\n' +
+      '<p>Текущий курс: <strong>' + esc(p.rate) + ' ₽</strong>. На странице доступен график курса за 7, 30 и 90 дней с точными значениями по датам.</p>\n</div>\n';
+    const html = shell({
+      title: title,
+      desc: desc,
+      canonical: 'https://coinradar.ru/' + p.slug + '/',
+      coinStatic: EMPTY,
+      fxStatic: staticHtml,
+      newsStatic: LOADING_NEWS
+    });
+    fs.mkdirSync(p.slug, { recursive: true });
+    fs.writeFileSync(path.join(p.slug, 'index.html'), html);
+    count++;
+  });
 
-  for (var y = 0; y < size; y++) {
-    for (var x = 0; x < size; x++) {
-      var idx = (y * size + x) * 4;
-      var r = BG[0], g = BG[1], b = BG[2];
-      var px = x + 0.5, py = y + 0.5;
-      var dc = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
-
-      for (var ri = 0; ri < rings.length; ri++) {
-        var ring = rings[ri];
-        var cov = clamp01(ringHalf + 0.75 - Math.abs(dc - ring.r));
-        if (cov > 0) {
-          var a = ring.a * cov;
-          r = r * (1 - a) + BLUE[0] * a;
-          g = g * (1 - a) + BLUE[1] * a;
-          b = b * (1 - a) + BLUE[2] * a;
-        }
-      }
-
-      var dSweep = distToSegment(px, py, cx, cy, cx, 6 * k);
-      var covS = clamp01(sweepHalf + 0.75 - dSweep);
-      if (covS > 0) {
-        r = r * (1 - covS) + GREEN[0] * covS;
-        g = g * (1 - covS) + GREEN[1] * covS;
-        b = b * (1 - covS) + GREEN[2] * covS;
-      }
-
-      for (var di = 0; di < dots.length; di++) {
-        var dot = dots[di];
-        var dd = Math.sqrt((px - dot.x) * (px - dot.x) + (py - dot.y) * (py - dot.y));
-        var covD = clamp01(dot.r + 0.75 - dd);
-        if (covD > 0) {
-          r = r * (1 - covD) + dot.c[0] * covD;
-          g = g * (1 - covD) + dot.c[1] * covD;
-          b = b * (1 - covD) + dot.c[2] * covD;
-        }
-      }
-
-      buf[idx] = Math.round(r);
-      buf[idx + 1] = Math.round(g);
-      buf[idx + 2] = Math.round(b);
-      buf[idx + 3] = 255;
-    }
+  {
+    const title = 'Новости криптовалют — ForkLog | CoinRadar';
+    const desc = 'Свежие новости криптовалют и блокчейн-индустрии: регулирование, DeFi, NFT, майнинг и рыночная аналитика. Источник: ForkLog.';
+    const staticHtml =
+      '<div class="news-card"><span class="news-source">ForkLog</span>' +
+      '<div class="news-title">Новости криптовалют онлайн</div>' +
+      '<div class="news-excerpt">Свежие материалы криптоиндустрии: регулирование, DeFi, NFT, майнинг и рыночная аналитика. Список обновляется в реальном времени.</div></div>';
+    const html = shell({
+      title: title,
+      desc: desc,
+      canonical: 'https://coinradar.ru/news/',
+      coinStatic: EMPTY,
+      fxStatic: EMPTY,
+      newsStatic: staticHtml
+    });
+    fs.mkdirSync('news', { recursive: true });
+    fs.writeFileSync(path.join('news', 'index.html'), html);
+    count++;
   }
-  return encodePNG(size, size, buf);
+
+  console.log('SEO pages generated:', count);
 }
 
-var manifest = {
-  name: 'CoinRadar — курсы криптовалют',
-  short_name: 'CoinRadar',
-  description: 'Мониторинг криптовалют в реальном времени: курсы, графики, новости.',
-  lang: 'ru',
-  start_url: '/',
-  scope: '/',
-  display: 'standalone',
-  background_color: '#f8fafc',
-  theme_color: '#ffffff',
-  icons: [
-    { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-    { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }
-  ]
-};
-
-fs.writeFileSync('apple-touch-icon.png', drawIcon(180));
-fs.writeFileSync('icon-192.png', drawIcon(192));
-fs.writeFileSync('icon-512.png', drawIcon(512));
-fs.writeFileSync('manifest.json', JSON.stringify(manifest, null, 2));
-console.log('PWA icons (dark) + manifest.json generated');
+run();
