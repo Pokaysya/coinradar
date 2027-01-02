@@ -1,4 +1,4 @@
-console.log('CoinRadar script v17 loaded');
+console.log('CoinRadar script v18 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -73,6 +73,22 @@ document.getElementById('themeToggle').addEventListener('click', function () {
     localStorage.setItem('coinradar_theme', isDark ? 'dark' : 'light');
     document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
 });
+
+// Оборачиваем контент в #appShell, чтобы pull-to-refresh двигал страницу,
+// а фиксированные оверлеи (tooltip, toast, ptr, hint) оставались на месте.
+function initAppShell() {
+    if (document.getElementById('appShell')) return document.getElementById('appShell');
+    var shell = document.createElement('div');
+    shell.id = 'appShell';
+    var keep = { tooltip: 1, toast: 1 };
+    var nodes = Array.prototype.slice.call(document.body.childNodes);
+    nodes.forEach(function (n) {
+        if (n.nodeType === 1 && keep[n.id]) return;
+        shell.appendChild(n);
+    });
+    document.body.insertBefore(shell, document.body.firstChild);
+    return shell;
+}
 
 function setDetailMode(on) {
     var leaders = document.querySelector('.leaders-section');
@@ -1170,7 +1186,6 @@ function renderFxPage(pair, history) {
         '<div class="coin-description"><h3>О курсе ' + meta.pair + '</h3>' +
         '<p>' + meta.desc + '</p>' +
         '<p>Исторические значения на графике — официальный курс Банка России (обновляется ежедневно). Текущий курс в шапке сайта — рыночный, обновляется каждые 15 минут. Наведите курсор или палец на график, чтобы увидеть точное значение и дату любой точки.</p>' +
-        '<p>CoinRadar — бесплатный мониторинг криптовалют и валют: курсы, графики, лидеры роста и падения, новости рынка. <a href="/" style="color:var(--accent);text-decoration:none;">← Вернуться к рынку</a></p>' +
         '</div>';
 
     document.querySelectorAll('#fxContent .period-btn').forEach(function (btn) {
@@ -1354,10 +1369,12 @@ async function handleRoute() {
 
 window.addEventListener('popstate', handleRoute);
 
-// ---- Pull-to-refresh: круглый индикатор, только тач ----
-function initPullToRefresh() {
+// ---- Pull-to-refresh ----
+// Полностью заменяет нативный: preventDefault с первого вертикального движения
+// вниз на самом верху страницы, контент едет за пальцем, индикатор — в зазоре.
+function initPullToRefresh(shell) {
     var touchOk = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-    if (!touchOk) return;
+    if (!touchOk || !shell) return;
 
     var ind = document.createElement('div');
     ind.className = 'ptr-indicator';
@@ -1369,15 +1386,26 @@ function initPullToRefresh() {
     document.body.appendChild(ind);
     var arrowEl = ind.querySelector('.ptr-arrow');
     var textEl = ind.querySelector('.ptr-text');
+
     var startY = null, startX = null;
     var engaged = false, refreshing = false;
-    var THRESHOLD = 70;
+    var pull = 0;
+    var THRESHOLD = 70, MAXPULL = 120, HOLD = 84;
 
-    function hideInd() {
-        ind.style.transition = '';
-        ind.classList.remove('visible', 'ready', 'refreshing', 'done');
-        ind.style.transform = 'translate(-50%, -130px)';
-        arrowEl.style.transform = 'rotate(0deg)';
+    function paint(offset, animate, withText) {
+        pull = offset;
+        if (animate) shell.classList.add('ptr-anim'); else shell.classList.remove('ptr-anim');
+        shell.style.transform = offset > 0 ? 'translateY(' + offset + 'px)' : '';
+        var half = withText ? 35 : 23;
+        ind.style.transform = 'translate(-50%, ' + (offset / 2 - half) + 'px)';
+        ind.classList.toggle('visible', offset > 6);
+    }
+    function collapse() {
+        paint(0, true, false);
+        ind.classList.remove('ready', 'refreshing', 'done');
+        setTimeout(function () {
+            if (!refreshing) { ind.classList.remove('visible'); shell.classList.remove('ptr-anim'); shell.style.transform = ''; }
+        }, 300);
     }
     function reset() { startY = null; startX = null; engaged = false; }
 
@@ -1385,7 +1413,7 @@ function initPullToRefresh() {
         if (refreshing) { reset(); return; }
         if (window.scrollY > 0 || e.touches.length !== 1) { reset(); return; }
         var t = e.target;
-        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint') || t.closest('select') || t.closest('input'))) { reset(); return; }
+        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint') || t.closest('select') || t.closest('input') || t.closest('button') || t.closest('a'))) { reset(); return; }
         startY = e.touches[0].clientY;
         startX = e.touches[0].clientX;
         engaged = false;
@@ -1396,18 +1424,15 @@ function initPullToRefresh() {
         var dy = e.touches[0].clientY - startY;
         var dx = e.touches[0].clientX - startX;
         if (!engaged) {
-            if (dy > 12 && dy > Math.abs(dx) && window.scrollY <= 0) engaged = true;
+            if (dy > 6 && dy > Math.abs(dx) * 1.2 && window.scrollY <= 0) engaged = true;
             else return;
         }
-        if (window.scrollY > 0 || dy <= 0) { engaged = false; hideInd(); return; }
+        if (window.scrollY > 0 || dy <= 0) { engaged = false; collapse(); return; }
         if (e.cancelable) e.preventDefault();
-        var offset = Math.min(dy * 0.5, 110);
-        var progress = Math.min(offset / THRESHOLD, 1);
-        ind.style.transition = 'none';
-        ind.classList.add('visible');
-        ind.style.transform = 'translate(-50%, ' + (offset - 60) + 'px)';
-        arrowEl.style.transform = 'rotate(' + (progress * 180) + 'deg)';
+        var offset = Math.min(dy * 0.5, MAXPULL);
         var ready = offset >= THRESHOLD;
+        paint(offset, false, true);
+        arrowEl.style.transform = 'rotate(' + (Math.min(offset / THRESHOLD, 1) * 180) + 'deg)';
         ind.classList.toggle('ready', ready);
         textEl.textContent = ready ? 'Отпустите для обновления' : 'Потяните для обновления';
     }, { passive: false });
@@ -1416,25 +1441,28 @@ function initPullToRefresh() {
         if (refreshing) { reset(); return; }
         var ready = engaged && ind.classList.contains('ready');
         reset();
-        if (!ready) { hideInd(); return; }
+        if (!ready) { collapse(); return; }
         refreshing = true;
-        ind.style.transition = '';
-        ind.classList.add('refreshing');
         ind.classList.remove('ready');
-        ind.style.transform = 'translate(-50%, 12px)';
+        ind.classList.add('refreshing');
         textEl.textContent = 'Обновление…';
+        paint(HOLD, true, true);
         refreshAll().then(function () {
             ind.classList.remove('refreshing');
             ind.classList.add('done');
             textEl.textContent = 'Обновлено';
-            setTimeout(function () { hideInd(); refreshing = false; }, 800);
+            setTimeout(function () {
+                refreshing = false;
+                collapse();
+            }, 800);
         }).catch(function () {
-            hideInd(); refreshing = false;
+            refreshing = false;
+            collapse();
         });
     }, { passive: true });
 
     document.addEventListener('touchcancel', function () {
-        if (!refreshing) { reset(); hideInd(); }
+        if (!refreshing) { reset(); collapse(); }
     }, { passive: true });
 }
 
@@ -1476,8 +1504,9 @@ function initIosInstallHint() {
     } catch (e) { }
 }
 
+var appShell = initAppShell();
 initExtraUI();
-initPullToRefresh();
+initPullToRefresh(appShell);
 initIosInstallHint();
 handleRoute();
 setInterval(tryLiveRefresh, 5 * 60 * 1000);
