@@ -36,9 +36,10 @@ function encodePNG(w, h, rgba) {
   return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
 }
 
-// ---- рисунок радара (белый фон, синие кольца, зелёная стрелка) ----
-var BLUE = [59, 130, 246];
-var GREEN = [16, 185, 129];
+// ---- тёмный радар: фон #0a0e1a, ярко-синие кольца, зелёная стрелка ----
+var BG = [10, 14, 26];
+var BLUE = [96, 165, 250];
+var GREEN = [52, 211, 153];
 
 function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 function distToSegment(px, py, x1, y1, x2, y2) {
@@ -54,22 +55,22 @@ function drawIcon(size) {
   var k = size / 64;
   var cx = 32 * k, cy = 32 * k;
   var rings = [
-    { r: 28 * k, a: 0.35 },
-    { r: 18 * k, a: 0.55 },
-    { r: 8 * k, a: 0.8 }
+    { r: 28 * k, a: 0.45 },
+    { r: 18 * k, a: 0.65 },
+    { r: 8 * k, a: 0.95 }
   ];
-  var ringHalf = Math.max(0.8, 0.9 * k);
-  var sweepHalf = Math.max(1.0, 1.2 * k);
+  var ringHalf = Math.max(0.9, 1.1 * k);
+  var sweepHalf = Math.max(1.1, 1.4 * k);
   var dots = [
-    { x: 32 * k, y: 32 * k, r: 2.6 * k, c: GREEN },
-    { x: 44 * k, y: 22 * k, r: 2.2 * k, c: GREEN },
-    { x: 22 * k, y: 40 * k, r: 2.2 * k, c: BLUE }
+    { x: 32 * k, y: 32 * k, r: 2.8 * k, c: GREEN },
+    { x: 44 * k, y: 22 * k, r: 2.4 * k, c: GREEN },
+    { x: 22 * k, y: 40 * k, r: 2.4 * k, c: BLUE }
   ];
 
   for (var y = 0; y < size; y++) {
     for (var x = 0; x < size; x++) {
       var idx = (y * size + x) * 4;
-      var r = 255, g = 255, b = 255;
+      var r = BG[0], g = BG[1], b = BG[2];
       var px = x + 0.5, py = y + 0.5;
       var dc = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
 
@@ -132,4 +133,4 @@ fs.writeFileSync('apple-touch-icon.png', drawIcon(180));
 fs.writeFileSync('icon-192.png', drawIcon(192));
 fs.writeFileSync('icon-512.png', drawIcon(512));
 fs.writeFileSync('manifest.json', JSON.stringify(manifest, null, 2));
-console.log('PWA icons + manifest.json generated');
+console.log('PWA icons (dark) + manifest.json generated');
