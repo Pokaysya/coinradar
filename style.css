@@ -1,5 +1,6 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { overflow-x: hidden; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
 html { scrollbar-color: var(--border) var(--bg-primary); scrollbar-width: thin; }
 :root {
     --bg-primary: #f8fafc;
@@ -37,7 +38,6 @@ body {
     min-height: 100vh;
     transition: background 0.3s ease, color 0.3s ease;
     line-height: 1.6;
-    overscroll-behavior-y: none;
 }
 .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: var(--block-gap) 0; }
@@ -131,7 +131,7 @@ header h1 { font-size: 2.4em; font-weight: 700; color: var(--accent); letter-spa
 }
 .nav-btn:hover { color: var(--text-primary); border-color: var(--accent); }
 .nav-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-main { padding: var(--block-gap) 0; }
+main { padding: 16px 0; padding: var(--block-gap, 16px) 0; }
 .view { display: none; }
 .view.active { display: block; }
 .section-header { margin-bottom: var(--block-gap); }
@@ -139,7 +139,14 @@ main { padding: var(--block-gap) 0; }
 .section-desc { color: var(--text-secondary); font-size: 0.9em; }
 .leaders-section { display: grid; grid-template-columns: 1fr 1fr; gap: var(--block-gap); margin: 0 0 var(--block-gap); }
 .leaders-block { background: var(--bg-card); padding: var(--block-gap); border-radius: 8px; border: 1px solid var(--border); }
-.leaders-block h3 { color: var(--text-primary); margin-bottom: 10px; font-size: 0.95em; font-weight: 600; }
+.leaders-block h3 { display: flex; align-items: center; gap: 8px; color: var(--text-primary); margin-bottom: 10px; font-size: 0.95em; font-weight: 600; }
+.leader-badge {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; color: #fff;
+}
+.leader-badge svg { width: 14px; height: 14px; display: block; }
+.leader-badge-up { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35); }
+.leader-badge-down { background: linear-gradient(135deg, #ef4444, #dc2626); box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35); }
 .leaders-list { display: flex; flex-direction: column; gap: 8px; }
 .leader-item {
     display: flex; align-items: center; gap: 10px;
@@ -352,7 +359,6 @@ footer { background: var(--bg-secondary); padding: var(--block-gap) 0; text-alig
 .load-more-wrap { display: flex; justify-content: center; padding: var(--block-gap) 0 0; }
 .load-more-btn { padding: 10px 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); cursor: pointer; font-size: 0.95em; transition: border-color .2s; }
 .load-more-btn:hover { border-color: var(--accent); }
-/* Pull-to-refresh */
 .ptr-indicator {
     position: fixed; top: 10px; left: 50%;
     transform: translate(-50%, -80px);
@@ -376,7 +382,6 @@ footer { background: var(--bg-secondary); padding: var(--block-gap) 0; text-alig
     animation: ptrspin 0.7s linear infinite; display: inline-block;
 }
 @keyframes ptrspin { to { transform: rotate(360deg); } }
-/* iOS install hint */
 .ios-hint {
     position: fixed; left: 12px; right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -407,7 +412,6 @@ footer { background: var(--bg-secondary); padding: var(--block-gap) 0; text-alig
 }
 @media (max-width: 768px) {
     :root { --block-gap: 12px; }
-    body.dark-theme { --block-gap: 12px; }
     .header-inner {
         display: flex;
         flex-direction: column;
