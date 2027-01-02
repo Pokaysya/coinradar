@@ -103,7 +103,7 @@ function shell(opts) {
     '</main>\n' + SEO_BLOCK + '\n' +
     '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API, ЦБ РФ. Новости: ForkLog.</p></div></footer>\n' +
     '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
-    '<script src="/script.js?v=23"></script>\n</body>\n</html>\n';
+    '<script src="/script.js?v=24"></script>\n</body>\n</html>\n';
 }
 
 const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
