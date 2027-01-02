@@ -1,4 +1,4 @@
-console.log('CoinRadar script v24 loaded');
+console.log('CoinRadar script v25 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -291,7 +291,7 @@ function getServerCharts(force) {
     return p;
 }
 
-function mapCoin(c, image) {
+function mapCoin(c, image, platforms) {
     return {
         id: c.id, symbol: c.symbol, name: c.name, market_cap_rank: c.market_cap_rank,
         current_price: c.current_price,
@@ -299,13 +299,14 @@ function mapCoin(c, image) {
         price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
         market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
         ath: c.ath, ath_change_percentage: c.ath_change_percentage, ath_date: c.ath_date,
+        platforms: platforms || {},
         image: image || null
     };
 }
 function buildDetails(c) {
     return {
         name: c.name, symbol: c.symbol, market_cap_rank: c.market_cap_rank, image: c.image,
-        platforms: {},
+        platforms: c.platforms || {},
         market_data: {
             current_price: { usd: c.current_price },
             price_change_percentage_24h: c.price_change_percentage_24h || 0,
@@ -338,8 +339,11 @@ async function tryLiveRefresh(force) {
         var arr = await r.json();
         if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
         var imgBySym = {};
-        currentData.forEach(function (c) { imgBySym[symOf(c)] = c.image; });
-        currentData = arr.map(function (c) { return mapCoin(c, imgBySym[String(c.symbol).toUpperCase()]); });
+        var platById = {};
+        currentData.forEach(function (c) { imgBySym[symOf(c)] = c.image; platById[c.id] = c.platforms; });
+        currentData = arr.map(function (c) {
+            return mapCoin(c, imgBySym[String(c.symbol).toUpperCase()], platById[c.id]);
+        });
         leadersBase = currentData.slice(0, 100);
         dataTimestamp = Date.now();
         displayCryptoData();
@@ -370,7 +374,7 @@ function processData(data) {
     if (!data || !data.coins) return;
     fxRates = { usd_rub: data.fx.usd_rub, eur_rub: data.fx.eur_rub, eur_usd: data.fx.eur_rub / data.fx.usd_rub };
     dataTimestamp = data.ts;
-    currentData = data.coins.map(function (c) { return mapCoin(c, c.image); });
+    currentData = data.coins.map(function (c) { return mapCoin(c, c.image, c.platforms); });
     leadersBase = currentData.slice(0, 100);
     displayCryptoData();
     displayLeaders();
