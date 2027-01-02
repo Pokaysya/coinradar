@@ -1,4 +1,4 @@
-console.log('CoinRadar script v23 loaded');
+console.log('CoinRadar script v24 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -783,6 +783,9 @@ function setChartBadge(text) {
     var el = document.getElementById('chartResolution');
     if (el) el.textContent = text;
 }
+function periodLabel(days) {
+    return days === 1 ? '24 часа' : days + ' дней';
+}
 function showChartError(coin, days) {
     var canvas = document.getElementById('coinChart');
     if (!canvas) return;
@@ -814,14 +817,14 @@ async function loadChart(coin, days) {
     var base = days <= 7 ? sparkPoints(coin, days) : null;
     if (base) {
         drawChart(base, coinPriceFmt);
-        setChartBadge(days === 1 ? '24 часа · часовые точки' : '7 дней · часовые точки');
+        setChartBadge(periodLabel(days));
     }
 
     var cached = getChartCache(coin.id, days);
     if (cached) {
         if (token !== chartReqToken) return;
         drawChart(cached, coinPriceFmt);
-        setChartBadge(days === 1 ? '24 часа' : days + ' дней');
+        setChartBadge(periodLabel(days));
         return;
     }
 
@@ -834,7 +837,7 @@ async function loadChart(coin, days) {
             : null;
         if (series) {
             drawChart(series, coinPriceFmt);
-            setChartBadge('30 дней');
+            setChartBadge(periodLabel(days));
             setChartCache(coin.id, days, series);
             return;
         }
@@ -855,7 +858,7 @@ async function loadChart(coin, days) {
             var pts0 = downsample(live0, 400);
             setChartCache(coin.id, days, pts0);
             drawChart(pts0, coinPriceFmt);
-            setChartBadge(days === 1 ? '24 часа' : days + ' дней');
+            setChartBadge(periodLabel(days));
         } catch (e) {
             if (token !== chartReqToken) { cleanupSkeleton(); return; }
             if (days === 30) {
@@ -869,7 +872,7 @@ async function loadChart(coin, days) {
                     cleanupSkeleton();
                     canvas.style.display = 'block';
                     drawChart(series2, coinPriceFmt);
-                    setChartBadge('30 дней');
+                    setChartBadge(periodLabel(days));
                     setChartCache(coin.id, days, series2);
                     return;
                 }
@@ -886,10 +889,10 @@ async function loadChart(coin, days) {
         var pts = downsample(live, 400);
         setChartCache(coin.id, days, pts);
         drawChart(pts, coinPriceFmt);
-        setChartBadge(days === 1 ? '24 часа · 5-мин точки' : days + ' дней');
+        setChartBadge(periodLabel(days));
     } catch (e) {
         if (token !== chartReqToken) return;
-        setChartBadge(days === 1 ? '24 часа · часовые точки' : '7 дней · часовые точки');
+        setChartBadge(periodLabel(days));
     }
 }
 
