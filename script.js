@@ -1,4 +1,4 @@
-console.log('CoinRadar script v22 loaded');
+console.log('CoinRadar script v23 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -140,10 +140,6 @@ function compactPrice(v) {
     if (a === 0) return sym + '0';
     return sym + v.toPrecision(2);
 }
-function plainNum(v, digits) {
-    if (v === null || v === undefined || isNaN(v)) return '—';
-    return v.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-}
 function altCurrency(usdValue) {
     if (!fxRates || usdValue == null || isNaN(usdValue)) return '';
     if (currentCurrency === 'usd') return '≈ ' + Math.round(usdValue * fxRates.usd_rub).toLocaleString('ru-RU') + ' ₽';
@@ -206,7 +202,7 @@ function metricCard(opts) {
         '<div class="metric-label">' + escHtml(opts.label) + '</div>' +
         '<div class="metric-value ' + (opts.tone || '') + '">' + opts.value + '</div>' +
         (opts.bar != null ? '<div class="metric-bar"><span style="width:' + Math.max(2, Math.min(100, opts.bar)) + '%"></span></div>' : '') +
-        (opts.sub ? '<div class="metric-sub">' + opts.sub + '</div>' : '') +
+        (opts.sub ? '<div class="metric-sub">' + escHtml(opts.sub) + '</div>' : '') +
         '</div>';
 }
 
@@ -279,15 +275,20 @@ function getServerDescriptions() {
     }
     return serverDescPromise;
 }
-function getServerCharts() {
-    if (serverCharts) return Promise.resolve(serverCharts);
-    if (!serverChartsPromise) {
-        serverChartsPromise = fetch('/charts.json?t=' + Date.now())
-            .then(function (r) { return r.ok ? r.json() : {}; })
-            .then(function (j) { serverCharts = (j && j.coins) ? j.coins : {}; return serverCharts; })
-            .catch(function () { serverCharts = {}; return serverCharts; });
-    }
-    return serverChartsPromise;
+function getServerCharts(force) {
+    if (serverCharts && !force) return Promise.resolve(serverCharts);
+    if (serverChartsPromise && !force) return serverChartsPromise;
+    var p = fetch('/charts.json?t=' + Date.now())
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+            var coins = (j && j.coins) ? j.coins : null;
+            if (coins && Object.keys(coins).length) { serverCharts = coins; return coins; }
+            return serverCharts || {};
+        })
+        .catch(function () { return serverCharts || {}; });
+    if (force) return p;
+    serverChartsPromise = p;
+    return p;
 }
 
 function mapCoin(c, image) {
@@ -757,16 +758,24 @@ function downsample(pts, max) {
 }
 async function fetchChartLive(id, days) {
     var url = 'https://api.coingecko.com/api/v3/coins/' + id + '/market_chart?vs_currency=usd&days=' + days;
+    var waits = [1200, 3500, 8000];
     var lastErr = null;
-    for (var a = 0; a < 3; a++) {
+    for (var a = 0; a < 4; a++) {
         try {
             var r = await fetch(url);
-            if (r.status === 429) { lastErr = new Error('429'); await sleep(1500 * (a + 1)); continue; }
+            if (r.status === 429) {
+                lastErr = new Error('429');
+                await sleep(Math.min(20000 * (a + 1), 60000));
+                continue;
+            }
             if (!r.ok) throw new Error('http ' + r.status);
             var d = await r.json();
             if (!d.prices || d.prices.length < 2) throw new Error('empty');
             return d.prices;
-        } catch (e) { lastErr = e; if (a < 2) await sleep(800 * (a + 1)); }
+        } catch (e) {
+            lastErr = e;
+            if (a < waits.length) await sleep(waits[a]);
+        }
     }
     throw lastErr || new Error('failed');
 }
@@ -782,10 +791,12 @@ function showChartError(coin, days) {
     canvas.style.display = 'none';
     var box = document.createElement('div');
     box.className = 'chart-error';
-    box.innerHTML = 'Не удалось загрузить данные за этот период.<br>Источник временно ограничивает запросы.';
+    var msg = document.createElement('div');
+    msg.innerHTML = 'Не удалось загрузить данные за этот период.<br>Источник временно ограничивает запросы.';
     var btn = document.createElement('button');
     btn.textContent = 'Повторить';
     btn.addEventListener('click', function () { loadChart(coin, days); });
+    box.appendChild(msg);
     box.appendChild(btn);
     container.insertBefore(box, container.querySelector('.update-time') || null);
     setChartBadge('нет данных');
@@ -817,8 +828,11 @@ async function loadChart(coin, days) {
     if (days === 30) {
         var srv = await getServerCharts();
         if (token !== chartReqToken) return;
-        var series = srv[coin.id];
-        if (series && series.length > 1) {
+        var entry = srv[coin.id];
+        var series = entry
+            ? (entry.points && entry.points.length > 1 ? entry.points : (Array.isArray(entry) && entry.length > 1 ? entry : null))
+            : null;
+        if (series) {
             drawChart(series, coinPriceFmt);
             setChartBadge('30 дней');
             setChartCache(coin.id, days, series);
@@ -844,6 +858,22 @@ async function loadChart(coin, days) {
             setChartBadge(days === 1 ? '24 часа' : days + ' дней');
         } catch (e) {
             if (token !== chartReqToken) { cleanupSkeleton(); return; }
+            if (days === 30) {
+                var srv2 = await getServerCharts(true);
+                if (token !== chartReqToken) { cleanupSkeleton(); return; }
+                var entry2 = srv2[coin.id];
+                var series2 = entry2
+                    ? (entry2.points && entry2.points.length > 1 ? entry2.points : (Array.isArray(entry2) && entry2.length > 1 ? entry2 : null))
+                    : null;
+                if (series2) {
+                    cleanupSkeleton();
+                    canvas.style.display = 'block';
+                    drawChart(series2, coinPriceFmt);
+                    setChartBadge('30 дней');
+                    setChartCache(coin.id, days, series2);
+                    return;
+                }
+            }
             cleanupSkeleton();
             showChartError(coin, days);
         }
@@ -1261,7 +1291,7 @@ window.addEventListener('resize', function () {
         var cc = document.getElementById('coinChart');
         if (cc && cc._chartData && document.getElementById('coinView').style.display === 'block') renderSeries('coinChart', cc._chartData.points, coinPriceFmt, {});
         var fc = document.getElementById('fxChart');
-         if (fc && fc._chartData && document.getElementById('fxView').style.display === 'block') renderSeries('fxChart', fc._chartData.points, fxPriceFmt, { dots: false, axisFmt: function (p) { return p.toFixed(2); } });
+        if (fc && fc._chartData && document.getElementById('fxView').style.display === 'block') renderSeries('fxChart', fc._chartData.points, fxPriceFmt, { dots: false, axisFmt: function (p) { return p.toFixed(2); } });
     }, 180);
 });
 
