@@ -1,4 +1,4 @@
-console.log('CoinRadar script v16 loaded');
+console.log('CoinRadar script v17 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -91,10 +91,12 @@ function showMain() {
 
 function scrollToDetail(viewId) {
     requestAnimationFrame(function () {
-        var el = document.getElementById(viewId);
-        if (!el) return;
-        var y = el.getBoundingClientRect().top + window.scrollY - 8;
-        window.scrollTo(0, Math.max(0, y));
+        requestAnimationFrame(function () {
+            var el = document.getElementById(viewId);
+            if (!el) return;
+            var y = el.getBoundingClientRect().top + window.scrollY - 8;
+            window.scrollTo(0, Math.max(0, y));
+        });
     });
 }
 
@@ -142,6 +144,12 @@ function formatMarketCap(marketCap) {
     if (marketCap >= 1e6) return sym + (marketCap / 1e6).toFixed(2) + 'M';
     return sym + marketCap.toLocaleString();
 }
+function formatAthDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 function colorForSymbol(symbol) {
     var colors = {
         btc: '#f7931a', eth: '#627eea', usdt: '#26a17b', usdc: '#2775ca',
@@ -171,9 +179,7 @@ function formatTimeAgo(timestamp) {
     return 'Обновлено ' + days + ' дн назад';
 }
 function updateTimeHtml() {
-    return dataTimestamp
-        ? '<div class="update-time">' + formatTimeAgo(dataTimestamp) + '</div>'
-        : '';
+    return dataTimestamp ? '<div class="update-time">' + formatTimeAgo(dataTimestamp) + '</div>' : '';
 }
 function refreshUpdateTimeLabels() {
     document.querySelectorAll('.update-time').forEach(function (el) {
@@ -281,11 +287,20 @@ function getServerDescriptions() {
     return serverDescPromise;
 }
 
-function refreshCoinDetails() {
-    if (document.getElementById('coinView').style.display !== 'block' || !currentCoinId) return;
-    var c = findById(currentCoinId);
-    if (!c) return;
-    lastDetails = {
+function mapCoin(c, image) {
+    return {
+        id: c.id, symbol: c.symbol, name: c.name, market_cap_rank: c.market_cap_rank,
+        current_price: c.current_price,
+        price_change_percentage_24h: c.price_change_percentage_24h,
+        price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
+        market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
+        ath: c.ath, ath_change_percentage: c.ath_change_percentage, ath_date: c.ath_date,
+        image: image || null
+    };
+}
+
+function buildDetails(c) {
+    return {
         name: c.name, symbol: c.symbol, market_cap_rank: c.market_cap_rank,
         image: c.image,
         links: { homepage: [], explorer: [], twitter_screen_name: '' },
@@ -294,9 +309,19 @@ function refreshCoinDetails() {
             current_price: { usd: c.current_price },
             price_change_percentage_24h: c.price_change_percentage_24h || 0,
             price_change_percentage_7d: c.price_change_percentage_7d_in_currency || 0,
-            market_cap: { usd: c.market_cap }
+            market_cap: { usd: c.market_cap },
+            ath: { usd: c.ath },
+            ath_change_percentage: c.ath_change_percentage,
+            ath_date: c.ath_date
         }
     };
+}
+
+function refreshCoinDetails() {
+    if (document.getElementById('coinView').style.display !== 'block' || !currentCoinId) return;
+    var c = findById(currentCoinId);
+    if (!c) return;
+    lastDetails = buildDetails(c);
     renderCoinPage(lastDetails);
     var cached = getChartCache(currentCoinId, currentCoinDays);
     if (cached) drawChart(cached, coinPriceFmt);
@@ -318,16 +343,7 @@ async function tryLiveRefresh(force) {
         if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
         var imgBySym = {};
         currentData.forEach(function (c) { imgBySym[symOf(c)] = c.image; });
-        currentData = arr.map(function (c) {
-            return {
-                id: c.id, symbol: c.symbol, name: c.name, market_cap_rank: c.market_cap_rank,
-                current_price: c.current_price,
-                price_change_percentage_24h: c.price_change_percentage_24h,
-                price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
-                market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
-                image: imgBySym[String(c.symbol).toUpperCase()] || null
-            };
-        });
+        currentData = arr.map(function (c) { return mapCoin(c, imgBySym[String(c.symbol).toUpperCase()]); });
         leadersBase = currentData.slice(0, 100);
         dataTimestamp = Date.now();
         displayCryptoData();
@@ -371,15 +387,7 @@ function processData(data) {
         eur_usd: data.fx.eur_rub / data.fx.usd_rub
     };
     dataTimestamp = data.ts;
-    currentData = data.coins.map(function (c) {
-        return {
-            id: c.id, symbol: c.symbol, name: c.name, market_cap_rank: c.market_cap_rank,
-            current_price: c.current_price, price_change_percentage_24h: c.price_change_percentage_24h,
-            price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
-            market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
-            image: c.image || null
-        };
-    });
+    currentData = data.coins.map(function (c) { return mapCoin(c, c.image); });
     leadersBase = currentData.slice(0, 100);
     displayCryptoData();
     displayLeaders();
@@ -676,19 +684,7 @@ async function openCoinPage(id) {
         return;
     }
 
-    lastDetails = {
-        name: coin.name, symbol: coin.symbol, market_cap_rank: coin.market_cap_rank,
-        image: coin.image,
-        links: { homepage: [], explorer: [], twitter_screen_name: '' },
-        platforms: {},
-        market_data: {
-            current_price: { usd: coin.current_price },
-            price_change_percentage_24h: coin.price_change_percentage_24h || 0,
-            price_change_percentage_7d: coin.price_change_percentage_7d_in_currency || 0,
-            market_cap: { usd: coin.market_cap }
-        }
-    };
-
+    lastDetails = buildDetails(coin);
     renderCoinPage(lastDetails);
     loadChart(coin, 7);
     loadDescription(id);
@@ -714,6 +710,19 @@ function renderCoinPage(details) {
     if (details.image) sources.push(details.image);
     sources.push(iconUrl(details.symbol));
     var imgSrc = sources[0];
+
+    var athVal = md.ath && md.ath.usd != null ? md.ath.usd : null;
+    var athSub = '';
+    if (athVal != null) {
+        var parts = [];
+        if (md.ath_change_percentage != null && !isNaN(md.ath_change_percentage)) {
+            parts.push(formatChange(md.ath_change_percentage) + ' от ATH');
+        }
+        var athDate = formatAthDate(md.ath_date);
+        if (athDate) parts.push(athDate);
+        athSub = parts.join(' · ');
+    }
+
     document.getElementById('coinContent').innerHTML =
         '<div class="coin-header">' +
         '<img class="coin-header-img" src="' + imgSrc + '" alt="' + details.name + '" referrerpolicy="no-referrer">' +
@@ -724,7 +733,7 @@ function renderCoinPage(details) {
         '<div class="stat-card"><div class="stat-label">Цена</div><div class="stat-value">' + formatPrice(usdTo(md.current_price.usd)) + '</div></div>' +
         '<div class="stat-card"><div class="stat-label">24ч изменение</div><div class="stat-value ' + (md.price_change_percentage_24h >= 0 ? 'positive' : 'negative') + '">' + formatChange(md.price_change_percentage_24h) + '</div></div>' +
         '<div class="stat-card"><div class="stat-label">7д изменение</div><div class="stat-value ' + (md.price_change_percentage_7d >= 0 ? 'positive' : 'negative') + '">' + formatChange(md.price_change_percentage_7d) + '</div></div>' +
-        '<div class="stat-card"><div class="stat-label">Капитализация</div><div class="stat-value">' + formatMarketCap(usdTo(md.market_cap.usd)) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">ATH (максимум)</div><div class="stat-value">' + (athVal != null ? formatPrice(usdTo(athVal)) : '—') + '</div>' + (athSub ? '<div class="stat-sub">' + athSub + '</div>' : '') + '</div>' +
         '</div>' +
         '<div class="chart-container"><h3>График</h3>' +
         '<div class="chart-periods">' +
@@ -1109,6 +1118,11 @@ function closeCoinPage() {
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 document.getElementById('backToMarket').addEventListener('click', closeCoinPage);
 
+var FX_META = {
+    'usd-rub': { pair: 'USD/RUB', name: 'Доллар США к российскому рублю', desc: 'Курс доллара США к рублю показывает, сколько рублей стоит один доллар. Это ключевая валютная пара для российского рынка: от неё зависят цены на импорт, расчёты по внешним контрактам и стоимость зарубежных активов в рублёвом выражении.' },
+    'eur-rub': { pair: 'EUR/RUB', name: 'Евро к российскому рублю', desc: 'Курс евро к рублю отражает стоимость единой европейской валюты в рублях. Пара важна для расчётов с европейскими партнёрами, оценки стоимости евро-активов и планирования валютных операций.' }
+};
+
 async function openFxPage(pair) {
     if (document.getElementById('mainView').style.display !== 'none') {
         listScrollY = window.scrollY;
@@ -1127,9 +1141,11 @@ async function openFxPage(pair) {
         return;
     }
     renderFxPage(pair, hist[pair]);
+    scrollToDetail('fxView');
 }
 
 function renderFxPage(pair, history) {
+    var meta = FX_META[pair] || { pair: pair.toUpperCase().replace('-', '/'), name: 'Курс валют', desc: '' };
     var data = history.slice(-currentFxDays);
     var prices = data.map(function (d) { return d.rate; });
     var currentRate = prices[prices.length - 1];
@@ -1138,11 +1154,11 @@ function renderFxPage(pair, history) {
 
     document.getElementById('fxContent').innerHTML =
         '<div class="fx-header">' +
-        '<h2>' + pair.toUpperCase().replace('-', '/') + '</h2>' +
+        '<h2>' + meta.pair + '</h2>' +
         '<span class="pair">Курс валют</span>' +
         '</div>' +
         '<div class="fx-stats">' +
-        '<div class="stat-card"><div class="stat-label">Текущий курс</div><div class="stat-value">' + currentRate.toFixed(2) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">Текущий курс</div><div class="stat-value">' + currentRate.toFixed(2) + ' ₽</div></div>' +
         '<div class="stat-card"><div class="stat-label">Изменение за ' + currentFxDays + ' дн</div><div class="stat-value ' + (change >= 0 ? 'positive' : 'negative') + '">' + (change >= 0 ? '+' : '') + change.toFixed(2) + '%</div></div>' +
         '</div>' +
         '<div class="chart-container"><h3>График курса</h3>' +
@@ -1150,7 +1166,12 @@ function renderFxPage(pair, history) {
         '<button class="period-btn' + (currentFxDays === 7 ? ' active' : '') + '" data-days="7">7д</button>' +
         '<button class="period-btn' + (currentFxDays === 30 ? ' active' : '') + '" data-days="30">30д</button>' +
         '<button class="period-btn' + (currentFxDays === 90 ? ' active' : '') + '" data-days="90">90д</button>' +
-        '</div><canvas id="fxChart"></canvas>' + updateTimeHtml() + '</div>';
+        '</div><canvas id="fxChart"></canvas>' + updateTimeHtml() + '</div>' +
+        '<div class="coin-description"><h3>О курсе ' + meta.pair + '</h3>' +
+        '<p>' + meta.desc + '</p>' +
+        '<p>Исторические значения на графике — официальный курс Банка России (обновляется ежедневно). Текущий курс в шапке сайта — рыночный, обновляется каждые 15 минут. Наведите курсор или палец на график, чтобы увидеть точное значение и дату любой точки.</p>' +
+        '<p>CoinRadar — бесплатный мониторинг криптовалют и валют: курсы, графики, лидеры роста и падения, новости рынка. <a href="/" style="color:var(--accent);text-decoration:none;">← Вернуться к рынку</a></p>' +
+        '</div>';
 
     document.querySelectorAll('#fxContent .period-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1333,39 +1354,38 @@ async function handleRoute() {
 
 window.addEventListener('popstate', handleRoute);
 
-// ---- Pull-to-refresh: только тач-устройства, не блокирует обычную прокрутку ----
+// ---- Pull-to-refresh: круглый индикатор, только тач ----
 function initPullToRefresh() {
     var touchOk = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     if (!touchOk) return;
 
     var ind = document.createElement('div');
     ind.className = 'ptr-indicator';
-    ind.innerHTML = '<span class="ptr-icon">↓</span><span class="ptr-text">Потяните для обновления</span>';
+    ind.innerHTML =
+        '<div class="ptr-circle">' +
+        '<svg class="ptr-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V20"/><path d="M6 14 L12 20 L18 14"/></svg>' +
+        '<span class="ptr-spin"></span><span class="ptr-check">✓</span>' +
+        '</div><div class="ptr-text">Потяните для обновления</div>';
     document.body.appendChild(ind);
-    var iconEl = ind.querySelector('.ptr-icon');
+    var arrowEl = ind.querySelector('.ptr-arrow');
     var textEl = ind.querySelector('.ptr-text');
-    var startY = null;
-    var startX = null;
-    var engaged = false;
-    var refreshing = false;
+    var startY = null, startX = null;
+    var engaged = false, refreshing = false;
     var THRESHOLD = 70;
 
     function hideInd() {
         ind.style.transition = '';
-        ind.classList.remove('visible', 'ready', 'refreshing');
-        ind.style.transform = 'translate(-50%, -80px)';
+        ind.classList.remove('visible', 'ready', 'refreshing', 'done');
+        ind.style.transform = 'translate(-50%, -130px)';
+        arrowEl.style.transform = 'rotate(0deg)';
     }
-    function reset() {
-        startY = null; startX = null; engaged = false;
-    }
+    function reset() { startY = null; startX = null; engaged = false; }
 
     document.addEventListener('touchstart', function (e) {
         if (refreshing) { reset(); return; }
         if (window.scrollY > 0 || e.touches.length !== 1) { reset(); return; }
         var t = e.target;
-        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint') || t.closest('select') || t.closest('input'))) {
-            reset(); return;
-        }
+        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint') || t.closest('select') || t.closest('input'))) { reset(); return; }
         startY = e.touches[0].clientY;
         startX = e.touches[0].clientX;
         engaged = false;
@@ -1376,25 +1396,19 @@ function initPullToRefresh() {
         var dy = e.touches[0].clientY - startY;
         var dx = e.touches[0].clientX - startX;
         if (!engaged) {
-            if (dy > 12 && dy > Math.abs(dx) && window.scrollY <= 0) {
-                engaged = true;
-            } else {
-                return;
-            }
+            if (dy > 12 && dy > Math.abs(dx) && window.scrollY <= 0) engaged = true;
+            else return;
         }
-        if (window.scrollY > 0 || dy <= 0) {
-            engaged = false;
-            hideInd();
-            return;
-        }
+        if (window.scrollY > 0 || dy <= 0) { engaged = false; hideInd(); return; }
         if (e.cancelable) e.preventDefault();
         var offset = Math.min(dy * 0.5, 110);
+        var progress = Math.min(offset / THRESHOLD, 1);
         ind.style.transition = 'none';
         ind.classList.add('visible');
-        ind.style.transform = 'translate(-50%, ' + (offset - 80) + 'px)';
+        ind.style.transform = 'translate(-50%, ' + (offset - 60) + 'px)';
+        arrowEl.style.transform = 'rotate(' + (progress * 180) + 'deg)';
         var ready = offset >= THRESHOLD;
         ind.classList.toggle('ready', ready);
-        iconEl.textContent = ready ? '↑' : '↓';
         textEl.textContent = ready ? 'Отпустите для обновления' : 'Потяните для обновления';
     }, { passive: false });
 
@@ -1407,13 +1421,13 @@ function initPullToRefresh() {
         ind.style.transition = '';
         ind.classList.add('refreshing');
         ind.classList.remove('ready');
-        ind.style.transform = 'translate(-50%, 0px)';
-        iconEl.innerHTML = '<span class="ptr-spin"></span>';
+        ind.style.transform = 'translate(-50%, 12px)';
         textEl.textContent = 'Обновление…';
         refreshAll().then(function () {
-            iconEl.textContent = '✓';
+            ind.classList.remove('refreshing');
+            ind.classList.add('done');
             textEl.textContent = 'Обновлено';
-            setTimeout(function () { hideInd(); refreshing = false; }, 700);
+            setTimeout(function () { hideInd(); refreshing = false; }, 800);
         }).catch(function () {
             hideInd(); refreshing = false;
         });
