@@ -22,7 +22,7 @@
 <meta name="apple-mobile-web-app-title" content="CoinRadar">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%233b82f6' stroke-width='2'/%3E%3Cline x1='32' y1='32' x2='32' y2='6' stroke='%2310b981' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2310b981'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -60,8 +60,8 @@
 <main class="container">
 <section id="view-market" class="view active">
 <div class="leaders-section">
-<div class="leaders-block"><h3>🟢 Лидеры роста</h3><div id="topGainers" class="leaders-list"></div></div>
-<div class="leaders-block"><h3>🔴 Лидеры падения</h3><div id="topLosers" class="leaders-list"></div></div>
+<div class="leaders-block"><h3><span class="leader-badge leader-badge-up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11.5 L6 7.5 L9 10 L14 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 4.5 H14 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Лидеры роста</h3><div id="topGainers" class="leaders-list"></div></div>
+<div class="leaders-block"><h3><span class="leader-badge leader-badge-down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 4.5 L6 8.5 L9 6 L14 11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 11.5 H14 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Лидеры падения</h3><div id="topLosers" class="leaders-list"></div></div>
 </div>
 <div class="search-box">
 <div class="search-input-wrap"><input type="text" id="searchInput" placeholder="🔍 Найти монету (например, Bitcoin или BTC)..."><button id="clearSearch" class="clear-search-btn" aria-label="Очистить" style="display:none;">✕</button></div>
@@ -114,6 +114,6 @@
 <footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p></div></footer>
 <div id="tooltip" class="global-tooltip" style="display:none;"></div>
 <div id="toast" class="toast">✓ Скопировано</div>
-<script src="script.js?v=15"></script>
+<script src="script.js?v=16"></script>
 </body>
 </html>
