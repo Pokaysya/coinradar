@@ -1,4 +1,4 @@
-console.log('CoinRadar script v18 loaded');
+console.log('CoinRadar script v19 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -74,8 +74,6 @@ document.getElementById('themeToggle').addEventListener('click', function () {
     document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
 });
 
-// Оборачиваем контент в #appShell, чтобы pull-to-refresh двигал страницу,
-// а фиксированные оверлеи (tooltip, toast, ptr, hint) оставались на месте.
 function initAppShell() {
     if (document.getElementById('appShell')) return document.getElementById('appShell');
     var shell = document.createElement('div');
@@ -129,6 +127,16 @@ function switchView(viewName) {
 }
 document.querySelectorAll('.nav-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { switchView(btn.dataset.view); });
+});
+document.querySelectorAll('.fx-card').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+        var href = a.getAttribute('href') || '';
+        var pair = href.replace(/^\//, '').replace(/\/$/, '');
+        if (pair === 'usd-rub' || pair === 'eur-rub') {
+            e.preventDefault();
+            openFxAndPush(pair);
+        }
+    });
 });
 
 function formatPrice(price) {
@@ -678,6 +686,16 @@ function openCoinAndPush(id) {
     var coin = findById(id);
     if (coin) history.pushState(null, '', '/' + slugOf(coin.symbol) + '/');
     openCoinPage(id);
+}
+
+function openFxAndPush(pair) {
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+    document.getElementById('view-market').classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
+    var mb = document.querySelector('.nav-btn[data-view="market"]');
+    if (mb) mb.classList.add('active');
+    history.pushState(null, '', '/' + pair + '/');
+    openFxPage(pair);
 }
 
 async function openCoinPage(id) {
@@ -1369,9 +1387,6 @@ async function handleRoute() {
 
 window.addEventListener('popstate', handleRoute);
 
-// ---- Pull-to-refresh ----
-// Полностью заменяет нативный: preventDefault с первого вертикального движения
-// вниз на самом верху страницы, контент едет за пальцем, индикатор — в зазоре.
 function initPullToRefresh(shell) {
     var touchOk = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     if (!touchOk || !shell) return;
@@ -1466,7 +1481,6 @@ function initPullToRefresh(shell) {
     }, { passive: true });
 }
 
-// ---- Подсказка установки на iPhone ----
 function initIosInstallHint() {
     try {
         if (localStorage.getItem('coinradar_ios_hint')) return;
