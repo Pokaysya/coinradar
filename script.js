@@ -1056,7 +1056,7 @@ function renderSeries(canvasId, points, fmtPrice, opts) {
     attachChartInteraction(canvas, fmtPrice);
 }
 function drawChart(points, fmtPrice) { renderSeries('coinChart', points, fmtPrice, {}); }
-function drawFxChart(points, fmtPrice) { renderSeries('fxChart', points, fmtPrice, { dots: points.length <= 40, axisFmt: function (p) { return p.toFixed(2); } }); }
+function drawFxChart(points, fmtPrice) { renderSeries('fxChart', points, fmtPrice, { dots: false, axisFmt: function (p) { return p.toFixed(2); } }); }
 
 function closeCoinPage() {
     history.pushState(null, '', '/');
@@ -1261,7 +1261,7 @@ window.addEventListener('resize', function () {
         var cc = document.getElementById('coinChart');
         if (cc && cc._chartData && document.getElementById('coinView').style.display === 'block') renderSeries('coinChart', cc._chartData.points, coinPriceFmt, {});
         var fc = document.getElementById('fxChart');
-        if (fc && fc._chartData && document.getElementById('fxView').style.display === 'block') renderSeries('fxChart', fc._chartData.points, fxPriceFmt, { dots: fc._chartData.points.length <= 40, axisFmt: function (p) { return p.toFixed(2); } });
+         if (fc && fc._chartData && document.getElementById('fxView').style.display === 'block') renderSeries('fxChart', fc._chartData.points, fxPriceFmt, { dots: false, axisFmt: function (p) { return p.toFixed(2); } });
     }, 180);
 });
 
