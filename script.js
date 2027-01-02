@@ -1,11 +1,18 @@
-console.log('CoinRadar script v14 loaded');
+console.log('CoinRadar script v15 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
 var currentCurrency = 'usd';
 var showWatchlistOnly = false;
-var sortCol = -1;
+var sortCol = null;
 var sortAsc = true;
+var SORT_KEYS = {
+    name: 'name',
+    price: 'current_price',
+    change24: 'price_change_percentage_24h',
+    change7: 'price_change_percentage_7d_in_currency',
+    marketCap: 'market_cap'
+};
 var visibleCount = 100;
 var fxRates = null;
 var currentCoinId = null;
@@ -22,6 +29,7 @@ var LIVE_STALE_MS = 45 * 60 * 1000;
 var LIVE_RETRY_MS = 10 * 60 * 1000;
 var liveBusy = false;
 var lastLiveTry = 0;
+var listScrollY = 0;
 
 var currencySymbols = { usd: '$', eur: '€', rub: '₽' };
 var globalTooltip = document.getElementById('tooltip');
@@ -33,7 +41,7 @@ var DESC_TTL = 7 * 24 * 60 * 60 * 1000;
 function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
 function usdTo(v) {
     if (!fxRates) return v;
-    if (currentCurrency === 'eur') return v * fxRates.eur_usd;
+    if (currentCurrency === 'eur') return v / fxRates.eur_usd;
     if (currentCurrency === 'rub') return v * fxRates.usd_rub;
     return v;
 }
@@ -66,11 +74,28 @@ document.getElementById('themeToggle').addEventListener('click', function () {
     document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
 });
 
+function setDetailMode(on) {
+    var leaders = document.querySelector('.leaders-section');
+    var search = document.querySelector('.search-box');
+    if (leaders) leaders.style.display = on ? 'none' : '';
+    if (search) search.style.display = on ? 'none' : '';
+}
+
 function showMain() {
     document.getElementById('mainView').style.display = 'block';
     document.getElementById('coinView').style.display = 'none';
     document.getElementById('fxView').style.display = 'none';
+    setDetailMode(false);
     hideGlobalTooltip();
+}
+
+function scrollToDetail(viewId) {
+    requestAnimationFrame(function () {
+        var el = document.getElementById(viewId);
+        if (!el) return;
+        var y = el.getBoundingClientRect().top + window.scrollY - 8;
+        window.scrollTo(0, Math.max(0, y));
+    });
 }
 
 function switchView(viewName) {
@@ -149,6 +174,11 @@ function updateTimeHtml() {
     return dataTimestamp
         ? '<div class="update-time">' + formatTimeAgo(dataTimestamp) + '</div>'
         : '';
+}
+function refreshUpdateTimeLabels() {
+    document.querySelectorAll('.update-time').forEach(function (el) {
+        el.textContent = formatTimeAgo(dataTimestamp);
+    });
 }
 
 var NETWORK_NAMES = {
@@ -251,12 +281,34 @@ function getServerDescriptions() {
     return serverDescPromise;
 }
 
-// Если GitHub-крон пропустил обновление и data.json устарел (>45 мин),
-// сайт сам тихо тянет живые котировки. При свежих данных — ноль запросов.
-async function tryLiveRefresh() {
+function refreshCoinDetails() {
+    if (document.getElementById('coinView').style.display !== 'block' || !currentCoinId) return;
+    var c = findById(currentCoinId);
+    if (!c) return;
+    lastDetails = {
+        name: c.name, symbol: c.symbol, market_cap_rank: c.market_cap_rank,
+        image: c.image,
+        links: { homepage: [], explorer: [], twitter_screen_name: '' },
+        platforms: {},
+        market_data: {
+            current_price: { usd: c.current_price },
+            price_change_percentage_24h: c.price_change_percentage_24h || 0,
+            price_change_percentage_7d: c.price_change_percentage_7d_in_currency || 0,
+            market_cap: { usd: c.market_cap }
+        }
+    };
+    renderCoinPage(lastDetails);
+    var cached = getChartCache(currentCoinId, currentCoinDays);
+    if (cached) drawChart(cached, coinPriceFmt);
+    else loadChart(c, currentCoinDays);
+}
+
+async function tryLiveRefresh(force) {
     if (liveBusy) return;
-    if (dataTimestamp && (Date.now() - dataTimestamp) < LIVE_STALE_MS) return;
-    if ((Date.now() - lastLiveTry) < LIVE_RETRY_MS) return;
+    if (!force) {
+        if (dataTimestamp && (Date.now() - dataTimestamp) < LIVE_STALE_MS) return;
+        if ((Date.now() - lastLiveTry) < LIVE_RETRY_MS) return;
+    }
     lastLiveTry = Date.now();
     liveBusy = true;
     try {
@@ -287,38 +339,28 @@ async function tryLiveRefresh() {
                 fxRates = {
                     usd_rub: fj.rates.RUB,
                     eur_rub: fj.rates.RUB / fj.rates.EUR,
-                    eur_usd: (fj.rates.RUB / fj.rates.EUR) / fj.rates.RUB
+                    eur_usd: 1 / fj.rates.EUR
                 };
                 renderFx();
                 displayCryptoData();
             }
         } catch (e) { }
-        if (document.getElementById('coinView').style.display === 'block' && currentCoinId) {
-            var c = findById(currentCoinId);
-            if (c) {
-                lastDetails = {
-                    name: c.name, symbol: c.symbol, market_cap_rank: c.market_cap_rank,
-                    image: c.image,
-                    links: { homepage: [], explorer: [], twitter_screen_name: '' },
-                    platforms: {},
-                    market_data: {
-                        current_price: { usd: c.current_price },
-                        price_change_percentage_24h: c.price_change_percentage_24h || 0,
-                        price_change_percentage_7d: c.price_change_percentage_7d_in_currency || 0,
-                        market_cap: { usd: c.market_cap }
-                    }
-                };
-                renderCoinPage(lastDetails);
-                var cached = getChartCache(currentCoinId, currentCoinDays);
-                if (cached) drawChart(cached, coinPriceFmt);
-            }
-        }
-        console.log('Live refresh applied (data was stale)');
+        refreshCoinDetails();
+        refreshUpdateTimeLabels();
+        console.log('Live refresh applied');
     } catch (e) {
         console.log('Live refresh unavailable, keeping cached data');
     } finally {
         liveBusy = false;
     }
+}
+
+async function refreshAll() {
+    var data = await fetchData();
+    if (data) processData(data);
+    await tryLiveRefresh(true);
+    refreshCoinDetails();
+    refreshUpdateTimeLabels();
 }
 
 function processData(data) {
@@ -377,21 +419,17 @@ function displayCryptoData() {
             return c.name.toLowerCase().includes(searchTerm) || c.symbol.toLowerCase().includes(searchTerm);
         });
     }
-    if (sortCol >= 0) {
-        var keys = ['name', 'current_price', 'price_change_percentage_24h',
-            'price_change_percentage_7d_in_currency', null, 'market_cap', null];
-        var key = keys[sortCol];
-        if (key) {
-            filtered = filtered.slice().sort(function (a, b) {
-                var va = a[key], vb = b[key];
-                if (va === null || va === undefined) return 1;
-                if (vb === null || vb === undefined) return -1;
-                if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
-                if (va < vb) return sortAsc ? -1 : 1;
-                if (va > vb) return sortAsc ? 1 : -1;
-                return 0;
-            });
-        }
+    if (sortCol && SORT_KEYS[sortCol]) {
+        var key = SORT_KEYS[sortCol];
+        filtered = filtered.slice().sort(function (a, b) {
+            var va = a[key], vb = b[key];
+            if (va === null || va === undefined) return 1;
+            if (vb === null || vb === undefined) return -1;
+            if (typeof va === 'string') { va = va.toLowerCase(); vb = String(vb).toLowerCase(); }
+            if (va < vb) return sortAsc ? -1 : 1;
+            if (va > vb) return sortAsc ? 1 : -1;
+            return 0;
+        });
     }
     if (!showWatchlistOnly && !searchTerm) {
         filtered = filtered.slice(0, visibleCount);
@@ -439,12 +477,16 @@ function displayCryptoData() {
     updateLoadMore();
 }
 function updateSortArrows() {
-    document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th, i) {
+    document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th) {
         var arrow = th.querySelector('.sort-arrow');
         if (!arrow) return;
         th.classList.remove('sorted');
-        if (sortCol === i) { th.classList.add('sorted'); arrow.textContent = sortAsc ? '↑' : '↓'; }
-        else arrow.textContent = '⇅';
+        if (sortCol === th.dataset.col) {
+            th.classList.add('sorted');
+            arrow.textContent = sortAsc ? '↑' : '↓';
+        } else {
+            arrow.textContent = '⇅';
+        }
     });
 }
 function makeSparkline(prices) {
@@ -549,12 +591,6 @@ function toggleWatchlistById(id) {
 }
 
 function initExtraUI() {
-    var st = document.createElement('style');
-    st.textContent =
-        '.load-more-wrap{display:flex;justify-content:center;padding:16px 0;}' +
-        '.load-more-btn{padding:10px 24px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);cursor:pointer;font-size:0.95em;transition:border-color .2s;}' +
-        '.load-more-btn:hover{border-color:var(--accent);}';
-    document.head.appendChild(st);
     var mv = document.getElementById('mainView');
     var wrap = document.createElement('div');
     wrap.id = 'loadMoreWrap'; wrap.className = 'load-more-wrap';
@@ -573,9 +609,15 @@ function updateLoadMore() {
     wrap.style.display = show ? 'flex' : 'none';
 }
 
-document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th, i) {
+document.querySelectorAll('#cryptoTable th[data-col]').forEach(function (th) {
     th.addEventListener('click', function () {
-        if (sortCol === i) sortAsc = !sortAsc; else { sortCol = i; sortAsc = true; }
+        var col = th.dataset.col;
+        if (sortCol === col) {
+            sortAsc = !sortAsc;
+        } else {
+            sortCol = col;
+            sortAsc = (col === 'name');
+        }
         displayCryptoData();
     });
 });
@@ -615,13 +657,18 @@ function openCoinAndPush(id) {
 }
 
 async function openCoinPage(id) {
+    if (document.getElementById('mainView').style.display !== 'none') {
+        listScrollY = window.scrollY;
+    }
     currentCoinId = id;
     currentCoinDays = 7;
     chartLoading = false;
+    setDetailMode(true);
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'block';
     document.getElementById('fxView').style.display = 'none';
     document.getElementById('coinContent').innerHTML = '<div class="loading">Загрузка данных монеты...</div>';
+    scrollToDetail('coinView');
 
     var coin = findById(id);
     if (!coin) {
@@ -645,6 +692,7 @@ async function openCoinPage(id) {
     renderCoinPage(lastDetails);
     loadChart(coin, 7);
     loadDescription(id);
+    scrollToDetail('coinView');
 }
 
 function renderCoinPage(details) {
@@ -1055,17 +1103,23 @@ function drawFxChart(points, fmtPrice) {
 function closeCoinPage() {
     history.pushState(null, '', '/');
     showMain();
+    window.scrollTo(0, listScrollY);
 }
 
 document.getElementById('backButton').addEventListener('click', closeCoinPage);
 document.getElementById('backToMarket').addEventListener('click', closeCoinPage);
 
 async function openFxPage(pair) {
+    if (document.getElementById('mainView').style.display !== 'none') {
+        listScrollY = window.scrollY;
+    }
     currentFxDays = 7;
+    setDetailMode(true);
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('coinView').style.display = 'none';
     document.getElementById('fxView').style.display = 'block';
     document.getElementById('fxContent').innerHTML = '<div class="loading">Загрузка истории курса...</div>';
+    scrollToDetail('fxView');
 
     var hist = await fetchFxHistory();
     if (!hist || !hist[pair] || hist[pair].length < 2) {
@@ -1272,12 +1326,131 @@ async function handleRoute() {
         var mbtn3 = document.querySelector('.nav-btn[data-view="market"]');
         if (mbtn3) mbtn3.classList.add('active');
         showMain();
+        window.scrollTo(0, listScrollY);
     }
     tryLiveRefresh();
 }
 
 window.addEventListener('popstate', handleRoute);
 
+// ---- Pull-to-refresh (свайп вниз на телефоне) ----
+function initPullToRefresh() {
+    var ind = document.createElement('div');
+    ind.className = 'ptr-indicator';
+    ind.innerHTML = '<span class="ptr-icon">↓</span><span class="ptr-text">Потяните для обновления</span>';
+    document.body.appendChild(ind);
+    var iconEl = ind.querySelector('.ptr-icon');
+    var textEl = ind.querySelector('.ptr-text');
+    var startY = null;
+    var pulling = false;
+    var refreshing = false;
+    var THRESHOLD = 70;
+
+    function hideInd() {
+        ind.style.transition = '';
+        ind.classList.remove('visible', 'ready', 'refreshing');
+        ind.style.transform = 'translate(-50%, -80px)';
+    }
+
+    document.addEventListener('touchstart', function (e) {
+        if (refreshing) return;
+        if (window.scrollY > 0) { startY = null; return; }
+        var t = e.target;
+        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint'))) {
+            startY = null; return;
+        }
+        if (e.touches.length !== 1) { startY = null; return; }
+        startY = e.touches[0].clientY;
+        pulling = false;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function (e) {
+        if (startY === null || refreshing) return;
+        if (e.touches.length !== 1) return;
+        var dy = e.touches[0].clientY - startY;
+        if (dy <= 0 || window.scrollY > 0) {
+            if (pulling) { pulling = false; hideInd(); }
+            return;
+        }
+        pulling = true;
+        if (e.cancelable) e.preventDefault();
+        var offset = Math.min(dy * 0.5, 110);
+        ind.style.transition = 'none';
+        ind.classList.add('visible');
+        ind.style.transform = 'translate(-50%, ' + (offset - 80) + 'px)';
+        var ready = offset >= THRESHOLD;
+        ind.classList.toggle('ready', ready);
+        iconEl.textContent = ready ? '↑' : '↓';
+        textEl.textContent = ready ? 'Отпустите для обновления' : 'Потяните для обновления';
+    }, { passive: false });
+
+    document.addEventListener('touchend', function () {
+        if (!pulling || refreshing) { startY = null; return; }
+        var ready = ind.classList.contains('ready');
+        pulling = false;
+        startY = null;
+        if (!ready) { hideInd(); return; }
+        refreshing = true;
+        ind.style.transition = '';
+        ind.classList.add('refreshing');
+        ind.classList.remove('ready');
+        ind.style.transform = 'translate(-50%, 0px)';
+        iconEl.innerHTML = '<span class="ptr-spin"></span>';
+        textEl.textContent = 'Обновление…';
+        refreshAll().then(function () {
+            iconEl.textContent = '✓';
+            textEl.textContent = 'Обновлено';
+            setTimeout(function () {
+                hideInd();
+                refreshing = false;
+            }, 700);
+        }).catch(function () {
+            hideInd();
+            refreshing = false;
+        });
+    }, { passive: true });
+}
+
+// ---- Подсказка установки на iPhone ----
+function initIosInstallHint() {
+    try {
+        if (localStorage.getItem('coinradar_ios_hint')) return;
+        var ua = navigator.userAgent || '';
+        var isIos = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (!isIos) return;
+        var isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|YaSearchBrowser|DuckDuckGo|Coast/.test(ua);
+        if (!isSafari) return;
+        var standalone = (navigator.standalone === true) || window.matchMedia('(display-mode: standalone)').matches;
+        if (standalone) return;
+
+        setTimeout(function () {
+            var hint = document.createElement('div');
+            hint.className = 'ios-hint';
+            hint.innerHTML =
+                '<div class="ios-hint-icon"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="#60a5fa" stroke-width="2" opacity="0.5"/><circle cx="32" cy="32" r="18" fill="none" stroke="#60a5fa" stroke-width="2" opacity="0.7"/><circle cx="32" cy="32" r="8" fill="none" stroke="#60a5fa" stroke-width="2"/><line x1="32" y1="32" x2="32" y2="6" stroke="#34d399" stroke-width="3"/><circle cx="32" cy="32" r="3" fill="#34d399"/></svg></div>' +
+                '<div class="ios-hint-body">' +
+                '<div class="ios-hint-title">Установите CoinRadar</div>' +
+                '<div class="ios-hint-text">Нажмите <b>«Поделиться»</b> (квадрат со стрелкой, или <b>•••</b> → Поделиться), затем <b>«На экран "Домой"»</b> — иконка появится на рабочем столе, а сайт откроется как приложение.</div>' +
+                '<div class="ios-hint-actions"><button class="ios-hint-ok">Понятно</button></div>' +
+                '</div>' +
+                '<button class="ios-hint-close" aria-label="Закрыть">✕</button>';
+            document.body.appendChild(hint);
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { hint.classList.add('show'); });
+            });
+            function dismiss() {
+                localStorage.setItem('coinradar_ios_hint', '1');
+                hint.classList.remove('show');
+                setTimeout(function () { hint.remove(); }, 400);
+            }
+            hint.querySelector('.ios-hint-ok').addEventListener('click', dismiss);
+            hint.querySelector('.ios-hint-close').addEventListener('click', dismiss);
+        }, 2500);
+    } catch (e) { }
+}
+
 initExtraUI();
+initPullToRefresh();
+initIosInstallHint();
 handleRoute();
 setInterval(tryLiveRefresh, 5 * 60 * 1000);
