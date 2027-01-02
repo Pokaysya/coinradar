@@ -27,6 +27,19 @@ function fmtChange(c) {
 const BADGE_UP = '<span class="leader-badge leader-badge-up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11.5 L6 7.5 L9 10 L14 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 4.5 H14 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 const BADGE_DOWN = '<span class="leader-badge leader-badge-down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 4.5 L6 8.5 L9 6 L14 11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 11.5 H14 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 
+const SEO_BLOCK = '<section class="seo-block" aria-label="О сервисе">' +
+'<h2>Курс криптовалют онлайн в реальном времени</h2>' +
+'<p>CoinRadar — бесплатный сервис мониторинга криптовалют. Здесь вы найдёте актуальный <strong>курс биткоина (BTC)</strong>, <strong>курс эфира (ETH)</strong> и более 100 других монет: цену, изменение за 24 часа и 7 дней, рыночную капитализацию, исторический максимум (ATH) и интерактивные графики. Данные обновляются автоматически, поэтому вы всегда видите свежий <strong>курс криптовалют онлайн</strong>.</p>' +
+'<p>Сервис показывает <strong>лидеры роста и падения</strong> рынка, позволяет искать монеты, добавлять их в избранное и переключать валюту отображения (USD, EUR, RUB). В шапке сайта доступны актуальные <strong>курс доллара к рублю</strong> и <strong>курс евро к рублю</strong> с графиками за 7, 30 и 90 дней.</p>' +
+'<h2>Новости криптовалют</h2>' +
+'<p>В разделе «Новости» собраны свежие <strong>новости криптовалют</strong> и блокчейн-индустрии: регулирование, DeFi, NFT, майнинг и рыночная аналитика. Читайте материалы, не покидая сайт.</p>' +
+'<h2>Частые вопросы</h2>' +
+'<details><summary>Где смотреть курс криптовалют онлайн?</summary><p>На CoinRadar: таблица из 100+ монет с ценой, процентом изменения и графиком обновляется автоматически каждые 15 минут.</p></details>' +
+'<details><summary>Как узнать курс доллара и евро к рублю?</summary><p>Актуальные пары USD/RUB и EUR/RUB отображаются в шапке сайта; клик по карточке открывает график курса за 7, 30 и 90 дней.</p></details>' +
+'<details><summary>Что такое ATH?</summary><p>ATH (All-Time High) — исторический максимум цены монеты за всё время наблюдений. На странице каждой монеты показаны значение ATH и отклонение текущей цены от него.</p></details>' +
+'<details><summary>Где читать новости криптовалют?</summary><p>В разделе «Новости» CoinRadar — свежие материалы криптоиндустрии из источника ForkLog.</p></details>' +
+'</section>';
+
 function shell(opts) {
   return '<!DOCTYPE html>\n<html lang="ru">\n<head>\n' +
     '<meta charset="UTF-8">\n' +
@@ -49,7 +62,7 @@ function shell(opts) {
     '<meta name="apple-mobile-web-app-title" content="CoinRadar">\n' +
     '<meta name="theme-color" content="#ffffff">\n' +
     '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'30\' fill=\'%23ffffff\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'20\' fill=\'none\' stroke=\'%233b82f6\' stroke-width=\'2\'/%3E%3Cline x1=\'32\' y1=\'32\' x2=\'32\' y2=\'6\' stroke=\'%2310b981\' stroke-width=\'3\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'3\' fill=\'%2310b981\'/%3E%3C/svg%3E">\n' +
-    '<link rel="stylesheet" href="/style.css?v=17">\n' +
+    '<link rel="stylesheet" href="/style.css?v=19">\n' +
     '</head>\n<body>\n' +
     '<header>\n<div class="header-inner">\n<div class="header-left"></div>\n' +
     '<a href="/" class="brand">\n<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>\n<h1>CoinRadar <span class="beta-badge">BETA</span></h1>\n</a>\n' +
@@ -79,10 +92,10 @@ function shell(opts) {
     '<section id="view-news" class="view">\n<div class="section-header"><h2>Новости криптоиндустрии</h2><p class="section-desc">ForkLog</p></div>\n<div id="newsList" class="news-grid">' + opts.newsStatic + '</div>\n</section>\n' +
     '<section id="view-article" class="view">\n<button id="backToNews" class="back-btn">← Назад к новостям</button>\n<article id="articleContent" class="post-article"></article>\n</section>\n' +
     '</main>\n' +
-    '<section class="seo-block" aria-label="О сервисе">\n<h2>Курс криптовалют онлайн в реальном времени</h2>\n<p>CoinRadar — бесплатный сервис мониторинга криптовалют: актуальные курсы, графики, исторический максимум (ATH) и новости рынка.</p>\n</section>\n' +
+    SEO_BLOCK + '\n' +
     '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API, ЦБ РФ. Новости: ForkLog.</p></div></footer>\n' +
     '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
-    '<script src="/script.js?v=17"></script>\n</body>\n</html>\n';
+    '<script src="/script.js?v=19"></script>\n</body>\n</html>\n';
 }
 
 const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
