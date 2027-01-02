@@ -93,7 +93,6 @@ async function run() {
     const target = path.join(ICONS_DIR, sym + '.png');
     let imageField = null;
 
-    // Иконка уже есть — не качаем заново (прогон быстрый, меньше нагрузки)
     if (fs.existsSync(target) && fs.statSync(target).size > 100) {
       imageField = '/icons/' + sym + '.png';
       reused++;
@@ -110,6 +109,7 @@ async function run() {
       price_change_percentage_24h: c.price_change_percentage_24h,
       price_change_percentage_7d_in_currency: c.price_change_percentage_7d_in_currency,
       market_cap: c.market_cap, sparkline_in_7d: c.sparkline_in_7d,
+      ath: c.ath, ath_change_percentage: c.ath_change_percentage, ath_date: c.ath_date,
       image: imageField || null
     });
   }
