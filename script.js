@@ -1,4 +1,4 @@
-console.log('CoinRadar script v15 loaded');
+console.log('CoinRadar script v16 loaded');
 var currentData = [];
 var leadersBase = [];
 var watchlist = JSON.parse(localStorage.getItem('coinradar_watchlist') || '[]');
@@ -1333,8 +1333,11 @@ async function handleRoute() {
 
 window.addEventListener('popstate', handleRoute);
 
-// ---- Pull-to-refresh (свайп вниз на телефоне) ----
+// ---- Pull-to-refresh: только тач-устройства, не блокирует обычную прокрутку ----
 function initPullToRefresh() {
+    var touchOk = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (!touchOk) return;
+
     var ind = document.createElement('div');
     ind.className = 'ptr-indicator';
     ind.innerHTML = '<span class="ptr-icon">↓</span><span class="ptr-text">Потяните для обновления</span>';
@@ -1342,7 +1345,8 @@ function initPullToRefresh() {
     var iconEl = ind.querySelector('.ptr-icon');
     var textEl = ind.querySelector('.ptr-text');
     var startY = null;
-    var pulling = false;
+    var startX = null;
+    var engaged = false;
     var refreshing = false;
     var THRESHOLD = 70;
 
@@ -1351,28 +1355,38 @@ function initPullToRefresh() {
         ind.classList.remove('visible', 'ready', 'refreshing');
         ind.style.transform = 'translate(-50%, -80px)';
     }
+    function reset() {
+        startY = null; startX = null; engaged = false;
+    }
 
     document.addEventListener('touchstart', function (e) {
-        if (refreshing) return;
-        if (window.scrollY > 0) { startY = null; return; }
+        if (refreshing) { reset(); return; }
+        if (window.scrollY > 0 || e.touches.length !== 1) { reset(); return; }
         var t = e.target;
-        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint'))) {
-            startY = null; return;
+        if (t && t.closest && (t.closest('canvas') || t.closest('.sparkline') || t.closest('.table-container') || t.closest('.ios-hint') || t.closest('select') || t.closest('input'))) {
+            reset(); return;
         }
-        if (e.touches.length !== 1) { startY = null; return; }
         startY = e.touches[0].clientY;
-        pulling = false;
+        startX = e.touches[0].clientX;
+        engaged = false;
     }, { passive: true });
 
     document.addEventListener('touchmove', function (e) {
-        if (startY === null || refreshing) return;
-        if (e.touches.length !== 1) return;
+        if (startY === null || refreshing || e.touches.length !== 1) return;
         var dy = e.touches[0].clientY - startY;
-        if (dy <= 0 || window.scrollY > 0) {
-            if (pulling) { pulling = false; hideInd(); }
+        var dx = e.touches[0].clientX - startX;
+        if (!engaged) {
+            if (dy > 12 && dy > Math.abs(dx) && window.scrollY <= 0) {
+                engaged = true;
+            } else {
+                return;
+            }
+        }
+        if (window.scrollY > 0 || dy <= 0) {
+            engaged = false;
+            hideInd();
             return;
         }
-        pulling = true;
         if (e.cancelable) e.preventDefault();
         var offset = Math.min(dy * 0.5, 110);
         ind.style.transition = 'none';
@@ -1385,10 +1399,9 @@ function initPullToRefresh() {
     }, { passive: false });
 
     document.addEventListener('touchend', function () {
-        if (!pulling || refreshing) { startY = null; return; }
-        var ready = ind.classList.contains('ready');
-        pulling = false;
-        startY = null;
+        if (refreshing) { reset(); return; }
+        var ready = engaged && ind.classList.contains('ready');
+        reset();
         if (!ready) { hideInd(); return; }
         refreshing = true;
         ind.style.transition = '';
@@ -1400,14 +1413,14 @@ function initPullToRefresh() {
         refreshAll().then(function () {
             iconEl.textContent = '✓';
             textEl.textContent = 'Обновлено';
-            setTimeout(function () {
-                hideInd();
-                refreshing = false;
-            }, 700);
+            setTimeout(function () { hideInd(); refreshing = false; }, 700);
         }).catch(function () {
-            hideInd();
-            refreshing = false;
+            hideInd(); refreshing = false;
         });
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function () {
+        if (!refreshing) { reset(); hideInd(); }
     }, { passive: true });
 }
 
