@@ -72,7 +72,19 @@ function shell(opts) {
     '<meta name="apple-mobile-web-app-status-bar-style" content="default">\n' +
     '<meta name="apple-mobile-web-app-title" content="CoinRadar">\n<meta name="theme-color" content="#ffffff">\n' +
     '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'30\' fill=\'%23ffffff\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'20\' fill=\'none\' stroke=\'%233b82f6\' stroke-width=\'2\'/%3E%3Cline x1=\'32\' y1=\'32\' x2=\'32\' y2=\'6\' stroke=\'%2310b981\' stroke-width=\'3\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'3\' fill=\'%2310b981\'/%3E%3C/svg%3E">\n' +
-    '<link rel="stylesheet" href="/style.css?v=23">\n</head>\n<body>\n' +
+    '<link rel="stylesheet" href="/style.css?v=22">\n</head>\n<body>\n' +
+    '<!-- Yandex.Metrika counter -->\n' +
+    '<script type="text/javascript">\n' +
+    '    (function(m,e,t,r,i,k,a){\n' +
+    '        m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};\n' +
+    '        m[i].l=1*new Date();\n' +
+    '        for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}\n' +
+    '        k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)\n' +
+    '    })(window, document,\'script\',\'https://mc.yandex.ru/metrika/tag.js?id=116898091\', \'ym\');\n' +
+    '    ym(116898091, \'init\', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});\n' +
+    '</script>\n' +
+    '<noscript><div><img src="https://mc.yandex.ru/watch/116898091" style="position:absolute; left:-9999px;" alt="" /></div></noscript>\n' +
+    '<!-- /Yandex.Metrika counter -->\n' +
     '<header>\n<div class="header-inner">\n<div class="header-left"></div>\n' +
     '<a href="/" class="brand">\n<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>\n<h1>CoinRadar <span class="beta-badge">BETA</span></h1>\n</a>\n' +
     '<div class="header-right">\n<div class="header-controls">\n' +
