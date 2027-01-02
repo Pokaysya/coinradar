@@ -1104,8 +1104,8 @@ function renderFxPage(pair, history) {
     var metrics =
         metricCard({ cls: 'm-price', icon: ICONS.rub, label: 'Текущий курс', value: currentRate.toFixed(2) + ' ₽', sub: 'за 1 ' + (pair === 'usd-rub' ? 'доллар' : 'евро') }) +
         metricCard({ cls: change >= 0 ? 'm-up' : 'm-down', icon: ICONS.clock, label: 'За ' + currentFxDays + ' дн', value: formatChange(change), tone: change >= 0 ? 'up' : 'down', sub: (diff >= 0 ? '+' : '−') + Math.abs(diff).toFixed(2) + ' ₽ к началу' }) +
-        metricCard({ cls: 'm-high', icon: ICONS.peak, label: 'Максимум', value: mm.max.toFixed(2) + ' ₽', sub: formatAthDate(data[prices.indexOf(mm.max)].date) }) +
-        metricCard({ cls: 'm-low', icon: ICONS.low, label: 'Минимум', value: mm.min.toFixed(2) + ' ₽', sub: formatAthDate(data[prices.indexOf(mm.min)].date) });
+        metricCard({ cls: 'm-high', icon: ICONS.peak, label: 'Максимум · ' + currentFxDays + 'д', value: mm.max.toFixed(2) + ' ₽', sub: formatAthDate(data[prices.indexOf(mm.max)].date) }) +
+        metricCard({ cls: 'm-low', icon: ICONS.low, label: 'Минимум · ' + currentFxDays + 'д', value: mm.min.toFixed(2) + ' ₽', sub: formatAthDate(data[prices.indexOf(mm.min)].date) });
 
     document.getElementById('fxContent').innerHTML =
         '<div class="fx-header"><h2>' + meta.pair + '</h2><span class="pair">' + meta.name + '</span></div>' +
