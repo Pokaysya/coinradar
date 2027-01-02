@@ -49,7 +49,7 @@ function shell(opts) {
     '<meta name="apple-mobile-web-app-title" content="CoinRadar">\n' +
     '<meta name="theme-color" content="#ffffff">\n' +
     '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'30\' fill=\'%23ffffff\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'20\' fill=\'none\' stroke=\'%233b82f6\' stroke-width=\'2\'/%3E%3Cline x1=\'32\' y1=\'32\' x2=\'32\' y2=\'6\' stroke=\'%2310b981\' stroke-width=\'3\'/%3E%3Ccircle cx=\'32\' cy=\'32\' r=\'3\' fill=\'%2310b981\'/%3E%3C/svg%3E">\n' +
-    '<link rel="stylesheet" href="/style.css?v=16">\n' +
+    '<link rel="stylesheet" href="/style.css?v=17">\n' +
     '</head>\n<body>\n' +
     '<header>\n<div class="header-inner">\n<div class="header-left"></div>\n' +
     '<a href="/" class="brand">\n<svg viewBox="0 0 64 64" class="radar-logo" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity="0.7"/><line class="radar-sweep" x1="32" y1="32" x2="32" y2="6" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/><circle class="radar-dot" cx="44" cy="22" r="2" fill="var(--positive)"/><circle class="radar-dot" cx="22" cy="40" r="2" fill="var(--accent)"/></svg>\n<h1>CoinRadar <span class="beta-badge">BETA</span></h1>\n</a>\n' +
@@ -79,10 +79,10 @@ function shell(opts) {
     '<section id="view-news" class="view">\n<div class="section-header"><h2>Новости криптоиндустрии</h2><p class="section-desc">ForkLog</p></div>\n<div id="newsList" class="news-grid">' + opts.newsStatic + '</div>\n</section>\n' +
     '<section id="view-article" class="view">\n<button id="backToNews" class="back-btn">← Назад к новостям</button>\n<article id="articleContent" class="post-article"></article>\n</section>\n' +
     '</main>\n' +
-    '<section class="seo-block" aria-label="О сервисе">\n<h2>Курс криптовалют онлайн в реальном времени</h2>\n<p>CoinRadar — бесплатный сервис мониторинга криптовалют: актуальные курсы, графики и новости рынка.</p>\n</section>\n' +
-    '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API. Новости: ForkLog.</p></div></footer>\n' +
+    '<section class="seo-block" aria-label="О сервисе">\n<h2>Курс криптовалют онлайн в реальном времени</h2>\n<p>CoinRadar — бесплатный сервис мониторинга криптовалют: актуальные курсы, графики, исторический максимум (ATH) и новости рынка.</p>\n</section>\n' +
+    '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API, ЦБ РФ. Новости: ForkLog.</p></div></footer>\n' +
     '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
-    '<script src="/script.js?v=16"></script>\n</body>\n</html>\n';
+    '<script src="/script.js?v=17"></script>\n</body>\n</html>\n';
 }
 
 const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
@@ -102,12 +102,16 @@ function run() {
     const ch24 = fmtChange(c.price_change_percentage_24h);
     const ch7 = fmtChange(c.price_change_percentage_7d_in_currency);
     const cap = fmtCap(c.market_cap);
-    const title = c.name + ' (' + sym + ') — цена, график и капитализация | CoinRadar';
-    const desc = 'Цена ' + c.name + ' (' + sym + ') сегодня: ' + price + '. Изменение за 24 часа: ' + ch24 + ', за 7 дней: ' + ch7 + '. Капитализация: ' + cap + '. Ранг: #' + (c.market_cap_rank || '-') + '. График и актуальные данные на CoinRadar.';
-    const staticHtml =
+    const ath = c.ath != null ? fmtPrice(c.ath) : null;
+    const title = c.name + ' (' + sym + ') — цена, график и ATH | CoinRadar';
+    const desc = 'Цена ' + c.name + ' (' + sym + ') сегодня: ' + price + '. Изменение за 24 часа: ' + ch24 + ', за 7 дней: ' + ch7 + (ath ? '. Исторический максимум (ATH): ' + ath : '') + '. Капитализация: ' + cap + '. График и актуальные данные на CoinRadar.';
+    let staticHtml =
       '<div class="coin-static">\n<h1>' + esc(c.name) + ' (' + esc(sym) + ')</h1>\n' +
-      '<p>Цена ' + esc(c.name) + ' сегодня: <strong>' + esc(price) + '</strong>. Изменение за 24 часа: <strong>' + esc(ch24) + '</strong>, за 7 дней: <strong>' + esc(ch7) + '</strong>. Рыночная капитализация: <strong>' + esc(cap) + '</strong>, место в рейтинге: <strong>#' + esc(c.market_cap_rank || '-') + '</strong>.</p>\n' +
-      '<p>Страница обновляется автоматически каждые 30 минут. Интерактивный график, описание и курс в выбранной валюте доступны в полной версии страницы.</p>\n</div>\n';
+      '<p>Цена ' + esc(c.name) + ' сегодня: <strong>' + esc(price) + '</strong>. Изменение за 24 часа: <strong>' + esc(ch24) + '</strong>, за 7 дней: <strong>' + esc(ch7) + '</strong>. Рыночная капитализация: <strong>' + esc(cap) + '</strong>, место в рейтинге: <strong>#' + esc(c.market_cap_rank || '-') + '</strong>.</p>\n';
+    if (ath) {
+      staticHtml += '<p>Исторический максимум (ATH): <strong>' + esc(ath) + '</strong>' + (c.ath_change_percentage != null ? ' (' + esc(fmtChange(c.ath_change_percentage)) + ' от текущей цены)' : '') + '.</p>\n';
+    }
+    staticHtml += '<p>Страница обновляется автоматически. Интерактивный график, описание и курс в выбранной валюте доступны в полной версии страницы.</p>\n</div>\n';
     const html = shell({
       title: title,
       desc: desc,
@@ -124,15 +128,16 @@ function run() {
   const usd = data.fx.usd_rub.toFixed(2);
   const eur = data.fx.eur_rub.toFixed(2);
   const fxPages = [
-    { slug: 'usd-rub', pair: 'USD/RUB', name: 'Доллар США к российскому рублю', rate: usd },
-    { slug: 'eur-rub', pair: 'EUR/RUB', name: 'Евро к российскому рублю', rate: eur }
+    { slug: 'usd-rub', pair: 'USD/RUB', name: 'Доллар США к российскому рублю', rate: usd, desc: 'Курс доллара США к рублю показывает, сколько рублей стоит один доллар. Ключевая валютная пара для российского рынка.' },
+    { slug: 'eur-rub', pair: 'EUR/RUB', name: 'Евро к российскому рублю', rate: eur, desc: 'Курс евро к рублю отражает стоимость единой европейской валюты в рублях. Важен для расчётов с европейскими партнёрами.' }
   ];
   fxPages.forEach(function (p) {
     const title = p.pair + ' — курс на сегодня: ' + p.rate + ' ₽ | CoinRadar';
     const desc = 'Текущий курс ' + p.pair + ': ' + p.rate + ' ₽. График курса за 7, 30 и 90 дней, история и динамика изменения на CoinRadar.';
     const staticHtml =
       '<div class="coin-static">\n<h1>' + esc(p.pair) + ' — ' + esc(p.name) + '</h1>\n' +
-      '<p>Текущий курс: <strong>' + esc(p.rate) + ' ₽</strong>. На странице доступен график курса за 7, 30 и 90 дней с точными значениями по датам.</p>\n</div>\n';
+      '<p>Текущий курс: <strong>' + esc(p.rate) + ' ₽</strong>. ' + esc(p.desc) + '</p>\n' +
+      '<p>На странице доступен график курса за 7, 30 и 90 дней с точными значениями по датам. Исторические значения — официальный курс Банка России.</p>\n</div>\n';
     const html = shell({
       title: title,
       desc: desc,
