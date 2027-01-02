@@ -103,7 +103,7 @@ function shell(opts) {
     '</main>\n' + SEO_BLOCK + '\n' +
     '<footer><div class="container"><p>© 2026 CoinRadar. Данные: CoinGecko API, ЦБ РФ. Новости: ForkLog.</p></div></footer>\n' +
     '<div id="tooltip" class="global-tooltip" style="display:none;"></div>\n<div id="toast" class="toast">✓ Скопировано</div>\n' +
-    '<script src="/script.js?v=22"></script>\n</body>\n</html>\n';
+    '<script src="/script.js?v=23"></script>\n</body>\n</html>\n';
 }
 
 const LOADING_NEWS = '<div class="loading">Загрузка новостей...</div>';
@@ -129,9 +129,9 @@ function run() {
     const desc = 'Цена ' + c.name + ' (' + sym + ') сегодня: ' + price + '. Изменение за 24 часа: ' + ch24 + ', за 7 дней: ' + ch7 + (ath ? '. ATH: ' + ath : '') + '. Капитализация: ' + cap + '. График и актуальные данные на CoinRadar.';
 
     const metrics = '<div class="metrics">' +
-      metric('m-price', IC.price, 'Цена', price, '', '') +
-      metric(c.price_change_percentage_24h >= 0 ? 'm-up' : 'm-down', IC.clock, '24 часа', ch24, c.price_change_percentage_24h >= 0 ? 'up' : 'down', '') +
-      metric(c.price_change_percentage_7d_in_currency >= 0 ? 'm-up' : 'm-down', IC.calendar, '7 дней', ch7, c.price_change_percentage_7d_in_currency >= 0 ? 'up' : 'down', '') +
+      metric('m-price', IC.price, 'Цена', price, '', '', null) +
+      metric(c.price_change_percentage_24h >= 0 ? 'm-up' : 'm-down', IC.clock, '24 часа', ch24, c.price_change_percentage_24h >= 0 ? 'up' : 'down', '', null) +
+      metric(c.price_change_percentage_7d_in_currency >= 0 ? 'm-up' : 'm-down', IC.calendar, '7 дней', ch7, c.price_change_percentage_7d_in_currency >= 0 ? 'up' : 'down', '', null) +
       metric('m-ath', IC.peak, 'ATH · максимум', ath || '—', '', athPct != null ? athPct.toFixed(1) + '% от максимума · ' + fmtDate(c.ath_date) : '', athPct) +
       '</div>';
 
@@ -154,7 +154,7 @@ function run() {
     { slug: 'eur-rub', pair: 'EUR/RUB', name: 'Евро к российскому рублю', rate: data.fx.eur_rub.toFixed(2), desc: 'Курс евро к рублю отражает стоимость единой европейской валюты в рублях. Важен для расчётов с европейскими партнёрами.' }
   ];
   fxPages.forEach(function (p) {
-    const metrics = '<div class="metrics">' + metric('m-price', IC.rub, 'Текущий курс', p.rate + ' ₽', '', 'за 1 ' + (p.slug === 'usd-rub' ? 'доллар' : 'евро')) + '</div>';
+    const metrics = '<div class="metrics">' + metric('m-price', IC.rub, 'Текущий курс', p.rate + ' ₽', '', 'за 1 ' + (p.slug === 'usd-rub' ? 'доллар' : 'евро'), null) + '</div>';
     const staticHtml = '<div class="coin-static">\n<h1>' + esc(p.pair) + ' — ' + esc(p.name) + '</h1>\n' +
       '<p>Текущий курс: <strong>' + esc(p.rate) + ' ₽</strong>. ' + esc(p.desc) + '</p>\n' + metrics +
       '<p>На странице доступен график курса за 7, 30 и 90 дней с точными значениями по датам. Исторические значения — официальный курс Банка России.</p>\n</div>\n';
